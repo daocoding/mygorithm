@@ -100,6 +100,7 @@ class App extends Component {
   }
   onUp() {
     const d = this.drag; if (!d) return;
+    if (d.n.fx != null && d.moved) { d.n.x = d.n.fx; d.n.y = d.n.fy; } // apply release position even if no sim frame ran mid-drag (fast flicks)
     d.n.fx = null; d.n.fy = null; this.drag = null;
     if (!d.moved && d.onSel) d.onSel(d.n);
     if (d.s === this.sims.me && this.state.me) this.persistMe();
