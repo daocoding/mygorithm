@@ -35,6 +35,10 @@ Production: https://mygorithm.pages.dev
 
 ## Notes
 
-- The six catalogue ontologies are reproduced for study under the Ontology Playground's
-  MIT license; mygorithm is an independent project, unaffiliated with Microsoft or Halter.
+- The six catalogue ontologies are reproduced for study from
+  [microsoft/Ontology-Playground](https://github.com/microsoft/Ontology-Playground) (MIT) —
+  verified 2026-07-18 against `src/data/sampleOntologies.ts` + `catalogue/official/cosmic-coffee`
+  (repo display name: "Fourth Coffee"). Full license text ships at `site/NOTICE.txt`
+  (served at `/NOTICE.txt`). mygorithm is an independent project, unaffiliated with
+  Microsoft or Halter.
 - User maps never leave the browser (localStorage `mygorithm.v1`; RDF export is client-side).
