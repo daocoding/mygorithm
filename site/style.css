@@ -1,0 +1,56 @@
+/* mygorithm — base styles ported from the design comp, plus hover/focus
+   utilities (the design tool's style-hover/style-focus attributes) and
+   minimal responsive rules. Layout stays inline in app.js, faithful to
+   the design source. */
+
+html, body { margin: 0; padding: 0; background: #050508; }
+* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+a { color: oklch(0.74 0.14 252); text-decoration: none; }
+a:hover { color: #f5f5f7; }
+::selection { background: oklch(0.6 0.16 260 / 0.5); color: #fff; }
+
+@keyframes rise   { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.14); outline: none; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #f5f5f7; border: none; box-shadow: 0 1px 6px rgba(0,0,0,0.5); cursor: pointer; }
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #f5f5f7; border: none; cursor: pointer; }
+input::placeholder { color: rgba(255,255,255,0.32); }
+
+/* ---- hover / focus utilities (from design style-hover / style-focus) ---- */
+
+.navlink:hover     { color: #ffffff !important; }
+.btn-link:hover    { color: #f5f5f7 !important; }
+.btn-white:hover   { background: #ffffff !important; }
+.btn-primary:hover { background: #ffffff !important; transform: translateY(-2px); }
+.btn-primary-sm:hover { background: #ffffff !important; transform: translateY(-1px); }
+.card-h:hover      { transform: translateY(-4px); border-color: rgba(255,255,255,0.2) !important; background: rgba(255,255,255,0.055) !important; }
+.row-h:hover       { border-color: rgba(255,255,255,0.18) !important; background: rgba(255,255,255,0.05) !important; }
+.chip:hover        { transform: translateY(-1px); }
+.qopt:hover        { border-color: rgba(255,255,255,0.3) !important; }
+.pill:hover        { border-color: rgba(255,255,255,0.3) !important; }
+.pill-soft:hover   { border-color: rgba(255,255,255,0.25) !important; }
+.btn-ghost:hover   { background: rgba(255,255,255,0.12) !important; }
+.btn-add:hover     { background: rgba(255,255,255,0.14) !important; }
+.btn-outline:hover { color: #ffffff !important; border-color: rgba(255,255,255,0.3) !important; }
+.btn-danger:hover  { border-color: oklch(0.72 0.15 25 / 0.7) !important; }
+.thread:hover      { background: rgba(255,255,255,0.06) !important; }
+.input:focus       { border-color: rgba(255,255,255,0.3) !important; }
+
+/* ---- responsive ---- */
+
+.nav-tabs { scrollbar-width: none; }
+.nav-tabs::-webkit-scrollbar { display: none; }
+
+@media (max-width: 920px) {
+  .pg-grid    { grid-template-columns: 1fr !important; }
+  .build-grid { grid-template-columns: 1fr !important; }
+  .build-side { position: static !important; }
+  .les-side   { position: static !important; }
+}
+
+@media (max-width: 700px) {
+  .nav-tabs { gap: 14px !important; overflow-x: auto; }
+  .nav-tabs button { font-size: 13px !important; }
+  .toast { white-space: normal !important; max-width: calc(100vw - 40px); text-align: center; }
+}
