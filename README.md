@@ -53,7 +53,7 @@ cd site && python3 -m http.server 8123
 ## Deploy (Cloudflare Pages)
 
 ```bash
-wrangler pages deploy site --project-name=mygorithm --branch=main --commit-dirty=true
+node tools/build.mjs && wrangler pages deploy dist --project-name=mygorithm --branch=main --commit-dirty=true
 ```
 
 Production: **https://mygorithm.com** (custom domain on the CF zone; `mygorithm.pages.dev`
