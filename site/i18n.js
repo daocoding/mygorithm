@@ -57,7 +57,8 @@ export const STR = {
     learn: {
       kicker: 'ONTOLOGY SCHOOL', h2: 'Six lessons to fluency.',
       p: 'Short, interactive, jargon-free — ontology from first principles to a working schema of your own. Lesson 01 is live; the rest are on the way.',
-      badgeNew: 'New', badgeDone: 'Completed', badgeSoon: 'Soon'
+      badgeNew: 'New', badgeDone: 'Completed', badgeSoon: 'Soon',
+      roadmap: 'Coming next', roadmapP: 'Five more lessons that turn ontology on you rather than on a business. In progress.'
     },
     cat: {
       kicker: 'CATALOGUE', h2: 'Study the classics.',
@@ -200,7 +201,8 @@ export const STR = {
     learn: {
       kicker: '本体学堂', h2: '六节课，到通透。',
       p: '简短、可交互、零行话——从第一性原理到一套属于你的工作模式。第 01 课已上线，其余在路上。',
-      badgeNew: '新', badgeDone: '已完成', badgeSoon: '敬请期待'
+      badgeNew: '新', badgeDone: '已完成', badgeSoon: '敬请期待',
+      roadmap: '即将上线', roadmapP: '另外五节课，把本体论用在你自己身上，而不是一门生意上。正在写。'
     },
     cat: {
       kicker: '典藏', h2: '研读经典。',

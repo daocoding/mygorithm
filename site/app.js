@@ -461,7 +461,7 @@ class App extends Component {
       const badge = i === 0 ? (quizDone ? s.learn.badgeDone : s.learn.badgeNew) : s.learn.badgeSoon;
       const bc = i === 0 ? (quizDone ? 'oklch(0.75 0.14 150)' : 'oklch(0.75 0.14 252)') : 'rgba(255,255,255,0.35)';
       const bb = i === 0 ? (quizDone ? 'oklch(0.75 0.14 150 / 0.4)' : 'oklch(0.75 0.14 252 / 0.4)') : 'rgba(255,255,255,0.14)';
-      return { n: L.n, t: zh ? L.tz : L.t, d: zh ? L.dz : L.d, badge, bc, bb, o: L.open ? 1 : 0.42, cur: L.open ? 'pointer' : 'default', onC: L.open ? () => this.go('lesson') : () => {} };
+      return { n: L.n, t: zh ? L.tz : L.t, d: zh ? L.dz : L.d, badge, bc, bb, open: !!L.open, o: L.open ? 1 : 0.42, cur: L.open ? 'pointer' : 'default', onC: L.open ? () => this.go('lesson') : () => {} };
     });
     const ps = this.sims[pk];
     const selN = (st.sel && ps) ? ps.nodes.find(n => n.id === st.sel) : null;
@@ -815,8 +815,8 @@ ${v.rLearn && html`
   <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">${s.learn.h2}</h2>
   <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:620px;text-wrap:pretty;">${s.learn.p}</p>
   <div style="display:flex;flex-direction:column;gap:12px;">
-   ${v.lessons.map(L => html`
-    <div class="row-h" onClick=${L.onC} style="display:flex;align-items:center;gap:24px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:22px 26px;opacity:${L.o};cursor:${L.cur};transition:all 0.25s;">
+   ${v.lessons.filter(L => L.open).map(L => html`
+    <div class="row-h" onClick=${L.onC} style="display:flex;align-items:center;gap:24px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:22px 26px;cursor:pointer;transition:all 0.25s;">
      <div style="font-size:15px;font-weight:600;color:rgba(255,255,255,0.35);font-variant-numeric:tabular-nums;min-width:30px;">${L.n}</div>
      <div style="flex:1;min-width:200px;">
       <div style="font-size:18px;font-weight:600;letter-spacing:-0.01em;">${L.t}</div>
@@ -826,7 +826,7 @@ ${v.rLearn && html`
     </div>`)}
   </div>
 
-  <div style="margin:80px 0 0;padding-top:56px;border-top:1px solid rgba(255,255,255,0.08);">
+  <div style="margin:56px 0 0;padding-top:48px;border-top:1px solid rgba(255,255,255,0.08);">
    <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${v.coKicker}</div>
    <h2 style="margin:12px 0 14px;font-size:clamp(30px,4vw,44px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;">${v.coH2}</h2>
    <p style="margin:0 0 36px;font-size:17px;line-height:1.6;color:rgba(255,255,255,0.55);max-width:660px;text-wrap:pretty;">${v.coP}</p>
@@ -846,6 +846,18 @@ ${v.rLearn && html`
      </div>`)}
    </div>
    <div style="margin-top:32px;font-size:12.5px;color:rgba(255,255,255,0.35);max-width:680px;line-height:1.6;">${s.cat.note}</div>
+  </div>
+
+  <div style="margin:56px 0 0;padding-top:48px;border-top:1px solid rgba(255,255,255,0.08);">
+   <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,255,255,0.32);">${s.learn.roadmap}</div>
+   <p style="margin:12px 0 20px;font-size:14.5px;line-height:1.6;color:rgba(255,255,255,0.45);max-width:560px;">${s.learn.roadmapP}</p>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    ${v.lessons.filter(L => !L.open).map(L => html`
+     <div style="display:flex;align-items:baseline;gap:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:999px;padding:8px 15px;">
+      <span style="font-size:11.5px;font-weight:600;color:rgba(255,255,255,0.3);font-variant-numeric:tabular-nums;">${L.n}</span>
+      <span style="font-size:13.5px;color:rgba(255,255,255,0.5);">${L.t}</span>
+     </div>`)}
+   </div>
   </div>
  </div>
 </div>`}
