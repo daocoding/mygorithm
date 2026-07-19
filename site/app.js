@@ -141,6 +141,24 @@ class App extends Component {
     this._mv = (e) => this.onMove(e);
     this._up = () => this.onUp();
     this._hc = () => this.onHashChange();
+    // delegated handler for the quizzes inside rendered course modules
+    this._quiz = (e) => {
+      const btn = e.target.closest && e.target.closest('.quiz-opt');
+      if (!btn) return;
+      const card = btn.closest('.quiz');
+      if (!card || card.dataset.answered) return;
+      card.dataset.answered = '1';
+      const right = btn.dataset.ok === '1';
+      card.querySelectorAll('.quiz-opt').forEach(b => {
+        if (b.dataset.ok === '1') b.classList.add('is-correct');
+        else if (b === btn) b.classList.add('is-wrong');
+        b.disabled = true;
+      });
+      const why = card.querySelector('.quiz-why');
+      if (why) why.hidden = false;
+      card.classList.add(right ? 'answered-right' : 'answered-wrong');
+    };
+    document.addEventListener('click', this._quiz);
     window.addEventListener('pointermove', this._mv);
     window.addEventListener('pointerup', this._up);
     window.addEventListener('hashchange', this._hc);
@@ -154,6 +172,7 @@ class App extends Component {
   }
   componentWillUnmount() {
     cancelAnimationFrame(this.raf);
+    document.removeEventListener('click', this._quiz);
     window.removeEventListener('pointermove', this._mv);
     window.removeEventListener('pointerup', this._up);
     window.removeEventListener('hashchange', this._hc);
