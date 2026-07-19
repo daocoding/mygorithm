@@ -16,7 +16,7 @@ export function buildCoachPack(me) {
   out.push('# Mygorithm Coach Pack');
   out.push('');
   out.push(`Self-authored personal ontology · woven ${date} · ${nodes.length} entities · ${edges.length} threads`);
-  out.push('Made with mygorithm (https://mygorithm.pages.dev) — the map lives on the author’s device; this pack is the copy they chose to share.');
+  out.push('Made with mygorithm (https://mygorithm.com) — the map lives on the author’s device; this pack is the copy they chose to share.');
   out.push('');
   out.push('## What this is (read first)');
   out.push('');

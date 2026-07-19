@@ -34,7 +34,9 @@ cd site && python3 -m http.server 8123
 wrangler pages deploy site --project-name=mygorithm --branch=main --commit-dirty=true
 ```
 
-Production: https://mygorithm.pages.dev
+Production: **https://mygorithm.com** (custom domain on the CF zone; `mygorithm.pages.dev`
+remains as the Pages alias). DNS: apex + www CNAME → mygorithm.pages.dev, proxied;
+Porkbun mail-forwarding MX/SPF records left untouched.
 
 ## Notes
 
