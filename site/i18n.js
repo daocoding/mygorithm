@@ -39,8 +39,8 @@ export const STR = {
     },
     cards: {
       h2a: 'Learn it. Play in it.', h2b: 'Then map yourself.',
-      c1t: 'Ontology School', c1p: 'Six short lessons, from "what is a thing?" to designing a personal schema. No jargon required.', c1a: 'Start with Lesson 01 →',
-      c2t: 'The Playground', c2p: "Maya's personal map, plus the six official business ontologies from the catalogue — coffee chain to university. Click anything; break nothing.", c2a: 'Open the Playground →',
+      c1t: 'Ontology School', c1p: 'Six short lessons of our own, plus the complete open-source curriculum — thirteen paths from first principles to enterprise labs.', c1a: 'Start with Lesson 01 →',
+      c2t: 'The Playground', c2p: "Every map in one place: Maya's personal ontology, the official samples with their build steps, and every community contribution. Click anything; break nothing.", c2a: 'Open the Playground →',
       c3t: 'Your Mygorithm', c3p: 'A guided build: seven kinds of thing, one honest map of you. Twenty minutes, kept on your device.', c3a: 'Begin the build →'
     },
     cta: {
@@ -50,7 +50,7 @@ export const STR = {
     },
     footer: {
       tag: 'Know thyself. This time, with a map.', learn: 'LEARN', doo: 'DO',
-      l1: 'Ontology School', l2: 'Lesson 01', l3: 'Catalogue', d1: 'The Playground', d2: 'Your Mygorithm',
+      l1: 'Ontology School', l2: 'Lesson 01', l3: 'All the maps', d1: 'The Playground', d2: 'Your Mygorithm',
       copy: '© 2026 mygorithm · mygorithm.com',
       msft: "Built on Ontology Playground, Microsoft's MIT-licensed open source. mygorithm is an independent project, unaffiliated with Microsoft or Halter."
     },
@@ -132,7 +132,29 @@ export const STR = {
       coachCopied: 'Coach Pack copied + downloaded — paste it to any agent.',
       coachDl: 'Coach Pack downloaded — paste it to any agent.'
     },
-    confirmErase: 'Erase your mygorithm and start again?'
+    confirmErase: 'Erase your mygorithm and start again?',
+    groups: { personal: 'Personal', official: 'Official', labs: 'Labs', community: 'Community' },
+    pg: {
+      search: 'Filter maps…', none: 'No map matches that.', loading: 'Loading…',
+      steps: 'Build step', full: 'Full',
+      stepHint: 'Watch it get built — each step adds entities and relationships.',
+      byAuthor: (a) => 'Contributed by ' + a,
+      rdfLink: 'View source RDF ↗',
+      count: (n) => n + ' maps',
+      officialNote: 'Official samples and community contributions from Microsoft’s open-source Ontology Playground (MIT). Schemas are shown in their original English.'
+    },
+    courses: {
+      kicker: 'THE CURRICULUM', h2: 'Thirteen paths through real ontologies.',
+      p: 'The complete learning curriculum from Microsoft’s open-source Ontology Playground, reproduced under its MIT license — from first principles to enterprise labs. Every module’s diagram is live here: read a step, then take the map apart.',
+      modules: (n) => n + (n === 1 ? ' module' : ' modules'),
+      typePath: 'Path', typeLab: 'Lab',
+      open: 'Open →', back: '← All paths', backCourse: '← ',
+      mod: (i, n) => 'Module ' + i + ' of ' + n,
+      next: 'Next module →', prev: '← Previous',
+      openInPg: 'Open this map in the Playground →',
+      done: 'Path complete.', doneP: 'You have read the whole path. The maps stay in the Playground whenever you want them.',
+      ownSchool: 'mygorithm’s own school', ownSchoolP: 'Six lessons that turn ontology on you, not on a business.'
+    }
   },
 
   zh: {
@@ -160,8 +182,8 @@ export const STR = {
     },
     cards: {
       h2a: '先学会，再玩懂。', h2b: '然后，画出你自己。',
-      c1t: '本体学堂', c1p: '六节小课，从「什么是一个事物」讲到设计你的个人模式。不需要任何行话。', c1a: '从第 01 课开始 →',
-      c2t: '游乐场', c2p: '玛雅的个人地图，加上典藏里六个官方商业本体——从咖啡连锁到大学。随便点，坏不了。', c2a: '打开游乐场 →',
+      c1t: '本体学堂', c1p: '我们自己的六节小课，加上完整的开源课程——十三条路径，从第一性原理到企业级实验室。', c1a: '从第 01 课开始 →',
+      c2t: '游乐场', c2p: '所有地图都在这里：玛雅的个人本体、官方样本及其构建步骤，以及每一个社区贡献。随便点，坏不了。', c2a: '打开游乐场 →',
       c3t: '你的 Mygorithm', c3p: '一次引导式的织图：七种事物，一张诚实的你。二十分钟，只存在你的设备上。', c3a: '开始织图 →'
     },
     cta: {
@@ -171,7 +193,7 @@ export const STR = {
     },
     footer: {
       tag: '认识你自己，这一次带着地图。', learn: '学', doo: '做',
-      l1: '本体学堂', l2: '第 01 课', l3: '典藏', d1: '游乐场', d2: '你的 mygorithm',
+      l1: '本体学堂', l2: '第 01 课', l3: '全部地图', d1: '游乐场', d2: '你的 mygorithm',
       copy: '© 2026 mygorithm · mygorithm.com',
       msft: '基于微软 MIT 开源项目 Ontology Playground 构建。mygorithm 是独立项目，与 Microsoft 及 Halter 无关。'
     },
@@ -253,7 +275,29 @@ export const STR = {
       coachCopied: '教练包已复制并下载——把它交给任何一个智能体。',
       coachDl: '教练包已下载——把它交给任何一个智能体。'
     },
-    confirmErase: '抹去你的 mygorithm，重新开始？'
+    confirmErase: '抹去你的 mygorithm，重新开始？',
+    groups: { personal: '个人', official: '官方', labs: '实验室', community: '社区' },
+    pg: {
+      search: '筛选地图……', none: '没有匹配的地图。', loading: '加载中……',
+      steps: '构建步骤', full: '完整',
+      stepHint: '看着它一步步建成——每一步都会加入新的实体与关系。',
+      byAuthor: (a) => '贡献者：' + a,
+      rdfLink: '查看源 RDF ↗',
+      count: (n) => n + ' 张地图',
+      officialNote: '来自微软开源 Ontology Playground（MIT）的官方样本与社区贡献。模式按原文以英文呈现。'
+    },
+    courses: {
+      kicker: '完整课程', h2: '十三条路径，走进真实的本体。',
+      p: '微软开源 Ontology Playground 的完整学习课程，依 MIT 许可完整转载——从第一性原理到企业级实验室。每一模块的图都在这里活着：读完一步，就去把那张图拆开看看。',
+      modules: (n) => n + ' 个模块',
+      typePath: '路径', typeLab: '实验室',
+      open: '打开 →', back: '← 全部路径', backCourse: '← ',
+      mod: (i, n) => '第 ' + i + ' / ' + n + ' 模块',
+      next: '下一模块 →', prev: '← 上一模块',
+      openInPg: '在游乐场打开这张图 →',
+      done: '路径完成。', doneP: '你已读完整条路径。这些地图会一直留在游乐场，随时可以回来拆解。',
+      ownSchool: 'mygorithm 自己的学堂', ownSchoolP: '六节课，把本体论用在你自己身上，而不是一门生意上。'
+    }
   }
 };
 

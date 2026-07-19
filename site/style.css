@@ -37,6 +37,47 @@ input::placeholder { color: rgba(255,255,255,0.32); }
 .thread:hover      { background: rgba(255,255,255,0.06) !important; }
 .input:focus       { border-color: rgba(255,255,255,0.3) !important; }
 
+/* ---- rendered course modules (site/markdown.js output) ---- */
+
+.prose { font-size: 16.5px; line-height: 1.68; color: rgba(255,255,255,0.72); }
+.prose > *:first-child { margin-top: 0; }
+.prose h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 44px 0 14px; color: #f5f5f7; }
+.prose h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; margin: 32px 0 10px; color: #f5f5f7; }
+.prose h4 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; color: rgba(255,255,255,0.9); }
+.prose p { margin: 0 0 16px; text-wrap: pretty; }
+.prose ul, .prose ol { margin: 0 0 18px; padding-left: 22px; }
+.prose li { margin: 0 0 7px; }
+.prose strong { color: #f5f5f7; font-weight: 600; }
+.prose a { color: oklch(0.74 0.14 252); text-decoration: underline; text-underline-offset: 2px; }
+.prose a:hover { color: #f5f5f7; }
+.prose code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 0.88em; background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.09); border-radius: 6px; padding: 1.5px 5px;
+  color: oklch(0.86 0.08 200); white-space: nowrap;
+}
+.prose pre {
+  background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 14px; padding: 18px 20px; overflow-x: auto; margin: 0 0 20px;
+}
+.prose pre code { background: none; border: none; padding: 0; white-space: pre; color: rgba(255,255,255,0.82); font-size: 13.5px; line-height: 1.6; }
+.prose blockquote {
+  margin: 0 0 20px; padding: 14px 20px; border-left: 2px solid oklch(0.6 0.14 260 / 0.6);
+  background: rgba(255,255,255,0.03); border-radius: 0 12px 12px 0; color: rgba(255,255,255,0.62);
+}
+.prose blockquote p:last-child { margin-bottom: 0; }
+.prose hr { border: none; border-top: 1px solid rgba(255,255,255,0.09); margin: 36px 0; }
+.prose .tw { overflow-x: auto; margin: 0 0 22px; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+.prose th {
+  text-align: left; font-weight: 600; color: rgba(255,255,255,0.5);
+  font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.14); white-space: nowrap;
+}
+.prose td { padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); vertical-align: top; }
+.prose tr:last-child td { border-bottom: none; }
+.prose td code { white-space: nowrap; }
+
 /* ---- responsive ---- */
 
 .nav-tabs { scrollbar-width: none; }
@@ -45,8 +86,10 @@ input::placeholder { color: rgba(255,255,255,0.32); }
 @media (max-width: 920px) {
   .pg-grid    { grid-template-columns: 1fr !important; }
   .build-grid { grid-template-columns: 1fr !important; }
+  .mod-grid   { grid-template-columns: 1fr !important; gap: 32px !important; }
   .build-side { position: static !important; }
   .les-side   { position: static !important; }
+  .mod-side   { position: static !important; }
 }
 
 @media (max-width: 700px) {

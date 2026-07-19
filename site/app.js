@@ -5,27 +5,45 @@
 // design comp; the design tool's hero switcher is intentionally not shipped.
 
 import { html, render, Component } from './vendor/preact-htm.module.js';
-import { T, VERBS, PAL, CATS, SUG, SUG_ZH, LSTEPS, LESSONS, QUIZ, MAYA, HERO, LES, LESTAGS } from './data.js';
+import { T, VERBS, PAL, SUG, SUG_ZH, LSTEPS, LESSONS, QUIZ, MAYA, HERO, LES, LESTAGS } from './data.js';
 import { buildCoachPack } from './coachpack.js';
 import { STR, VERB_ZH, initialLang } from './i18n.js';
+import { CATALOG } from './gen/catalog-index.js';
+import { COURSES } from './gen/learn.js';
+import { renderMarkdown } from './markdown.js';
 
-const ROUTES = ['home','learn','cat','lesson','play','build','me'];
-const routeFromHash = () => {
-  const r = (location.hash || '').replace(/^#\/?/, '') || 'home';
-  return ROUTES.indexOf(r) >= 0 ? r : 'home';
+// The four advanced official entries read as labs, not classics — grouped
+// apart so the picker stays scannable at 27 maps.
+const LAB_SLUGS = ['fibo-loans', 'fibo-risk', 'iq-lab-retail', 'zava-grove-to-shelf'];
+const catBySlug = {}; CATALOG.forEach(c => { catBySlug[c.slug] = c; });
+const courseBySlug = {}; COURSES.forEach(c => { courseBySlug[c.slug] = c; });
+
+const ROUTES = ['home', 'learn', 'lesson', 'play', 'build', 'me', 'course', 'module'];
+// #/play, #/play/cosmic-coffee, #/course/<slug>, #/module/<course>/<article>
+const parseHash = () => {
+  const parts = (location.hash || '').replace(/^#\/?/, '').split('/').filter(Boolean);
+  const r = parts[0] || 'home';
+  if (r === 'cat') return { route: 'play', a: null, b: null };   // Catalogue retired into the Playground
+  if (ROUTES.indexOf(r) < 0) return { route: 'home', a: null, b: null };
+  return { route: r, a: parts[1] || null, b: parts[2] || null };
 };
 
 class App extends Component {
   constructor() {
     super();
+    const h = parseHash();
     this.state = {
       lang: initialLang(),
-      route: routeFromHash(), lessonStep: 0, q1: null, q2: null, sel: 'cur', hidden: {}, pgId: 'maya', buildStep: 0,
+      route: h.route, rA: h.a, rB: h.b,
+      catStep: null, catQuery: '', mdHtml: '', mdLoading: false,
+      lessonStep: 0, q1: null, q2: null, sel: 'cur', hidden: {}, pgId: h.route === 'play' && h.a ? h.a : 'maya', buildStep: 0,
       picks: { role: [], value: [], habit: [], skill: [], person: [], goal: [] },
       ins: { role: '', value: '', habit: '', skill: '', person: '', goal: '' },
       att: {}, me: null, connect: false, linkFrom: null, verb: 'relates to', meSel: null, toast: ''
     };
     this.sims = {};
+    this.onto = {};   // slug → parsed ontology json (lazy)
+    this.mdCache = {};
   }
 
   /* ---------- force simulation (ported verbatim) ---------- */
@@ -124,6 +142,11 @@ class App extends Component {
     window.addEventListener('hashchange', this._hc);
     this.raf = requestAnimationFrame(() => this.loopTick());
     this.applyLangMeta();
+    // deep-link boot: a URL may land straight on a map or a module
+    if (/^#\/?cat\b/.test(location.hash)) location.replace('#/play');
+    const h = parseHash();
+    if (h.route === 'play' && h.a) this.switchPg(h.a);
+    if (h.route === 'module') this.loadModule(h.a, h.b);
   }
   componentWillUnmount() {
     cancelAnimationFrame(this.raf);
@@ -154,34 +177,83 @@ class App extends Component {
     if (k && this.sims[k]) this.sims[k].alpha = Math.max(this.sims[k].alpha, 0.25);
     if (r === 'home' && this.sims.hero) this.sims.hero.alpha = Math.max(this.sims.hero.alpha, 0.25);
   }
-  go(r) {
+  go(r, a, b) {
     window.scrollTo(0, 0);
     this.bump(r);
-    this.setState({ route: r });
-    const h = r === 'home' ? '#/' : '#/' + r;
+    this.setState({ route: r, rA: a || null, rB: b || null });
+    const h = r === 'home' ? '#/' : '#/' + [r, a, b].filter(Boolean).join('/');
     if (location.hash !== h) location.hash = h;
+    if (r === 'module') this.loadModule(a, b);
+    if (r === 'play' && a && a !== this.state.pgId) this.switchPg(a);
   }
   onHashChange() {
-    const r = routeFromHash();
-    if (r !== this.state.route) { window.scrollTo(0, 0); this.bump(r); this.setState({ route: r }); }
+    // old Catalogue links keep working, but the URL is rewritten so it never
+    // advertises a page that no longer exists
+    if (/^#\/?cat\b/.test(location.hash)) { location.replace('#/play'); return; }
+    const h = parseHash();
+    const st = this.state;
+    if (h.route === st.route && h.a === st.rA && h.b === st.rB) return;
+    window.scrollTo(0, 0);
+    this.bump(h.route);
+    this.setState({ route: h.route, rA: h.a, rB: h.b });
+    if (h.route === 'module') this.loadModule(h.a, h.b);
+    if (h.route === 'play' && h.a && h.a !== st.pgId) this.switchPg(h.a);
   }
 
   /* ---------- playground ---------- */
 
-  pgKey() { return this.state.pgId === 'maya' ? 'play' : 'pg-' + this.state.pgId; }
-  ensureCat(id) {
-    const k = 'pg-' + id; if (this.sims[k]) return;
-    const c = CATS.find(x => x.id === id); if (!c) return;
-    const defs = c.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: PAL[i % PAL.length] }));
-    this.sims[k] = this.mkSim(defs, c.e, 980, 640);
+  // sim key encodes the step so each build stage keeps its own layout
+  pgKey(id, step) {
+    id = id === undefined ? this.state.pgId : id;
+    step = step === undefined ? this.state.catStep : step;
+    if (id === 'maya') return 'play';
+    return 'pg-' + id + (step == null ? '' : ':' + step);
   }
-  switchPg(id) {
-    if (id !== 'maya') this.ensureCat(id);
-    const k = id === 'maya' ? 'play' : 'pg-' + id;
-    if (this.sims[k]) this.sims[k].alpha = Math.max(this.sims[k].alpha, 0.6);
-    this.setState({ pgId: id, sel: null, hidden: {} });
+  buildCatSim(slug, step) {
+    const data = this.onto[slug]; if (!data) return null;
+    const src = (step != null && data.steps && data.steps[step]) ? data.steps[step] : data.final;
+    const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: PAL[i % PAL.length] }));
+    return this.mkSim(defs, src.e, 980, 640);
   }
-  loadCat(id) { this.switchPg(id); this.go('play'); }
+  ensureCat(slug, step) {
+    const k = this.pgKey(slug, step);
+    if (this.sims[k]) { this.sims[k].alpha = Math.max(this.sims[k].alpha, 0.6); return Promise.resolve(); }
+    if (this.onto[slug]) { this.sims[k] = this.buildCatSim(slug, step); return Promise.resolve(); }
+    return fetch('./gen/onto/' + slug + '.json')
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(j => { this.onto[slug] = j; this.sims[k] = this.buildCatSim(slug, step); this.forceUpdate(); })
+      .catch(err => { console.warn('ontology load failed', slug, err); this.notify(this.S().pg.none); });
+  }
+  switchPg(slug, step) {
+    if (slug === 'maya') {
+      if (this.sims.play) this.sims.play.alpha = Math.max(this.sims.play.alpha, 0.6);
+      this.setState({ pgId: 'maya', catStep: null, sel: null, hidden: {} });
+      return;
+    }
+    const entry = catBySlug[slug];
+    const st = step === undefined ? (entry && entry.stepCount ? entry.stepCount - 1 : null) : step;
+    this.setState({ pgId: slug, catStep: st, sel: null, hidden: {} });
+    this.ensureCat(slug, st);
+  }
+  loadCat(slug) {
+    this.switchPg(slug);
+    window.scrollTo(0, 0);
+    this.setState({ route: 'play', rA: slug });
+    const h = '#/play/' + slug;
+    if (location.hash !== h) location.hash = h;
+  }
+  loadModule(courseSlug, articleSlug) {
+    const c = courseBySlug[courseSlug]; if (!c) return;
+    const a = c.articles.find(x => x.slug === articleSlug) || c.articles[0]; if (!a) return;
+    if (a.ref) this.ensureCat(a.ref.slug, a.ref.step ? a.ref.step - 1 : null);
+    const key = a.file;
+    if (this.mdCache[key]) { this.setState({ mdHtml: this.mdCache[key], mdLoading: false }); return; }
+    this.setState({ mdHtml: '', mdLoading: true });
+    fetch('./' + a.file)
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(txt => { const h = renderMarkdown(txt); this.mdCache[key] = h; this.setState({ mdHtml: h, mdLoading: false }); })
+      .catch(err => { console.warn('module load failed', key, err); this.setState({ mdHtml: '', mdLoading: false }); });
+  }
   notify(m) { clearTimeout(this._tt); this.setState({ toast: m }); this._tt = setTimeout(() => this.setState({ toast: '' }), 2600); }
   setLessonStep(n) {
     n = Math.max(0, Math.min(6, n));
@@ -338,11 +410,15 @@ class App extends Component {
   renderVals() {
     const st = this.state, r = st.route;
     const s = this.S(), zh = st.lang === 'zh';
-    const navTabs = [[s.nav.learn, 'learn', r === 'learn' || r === 'lesson'], [s.nav.cat, 'cat', r === 'cat'], [s.nav.play, 'play', r === 'play'], [s.nav.me, 'me', r === 'me' || r === 'build']].map(t => ({ l: t[0], c: t[2] ? '#f5f5f7' : 'rgba(255,255,255,0.55)', onC: () => this.go(t[1]) }));
+    const navTabs = [
+      [s.nav.learn, 'learn', r === 'learn' || r === 'lesson' || r === 'course' || r === 'module'],
+      [s.nav.play, 'play', r === 'play'],
+      [s.nav.me, 'me', r === 'me' || r === 'build']
+    ].map(t => ({ l: t[0], c: t[2] ? '#f5f5f7' : 'rgba(255,255,255,0.55)', onC: () => this.go(t[1]) }));
     const hero = this.gvals('hero', {});
     const les = this.gvals('lesson', { lblAll: st.lessonStep >= 3 });
     const pk = this.pgKey();
-    const curCat = st.pgId === 'maya' ? null : CATS.find(c => c.id === st.pgId);
+    const curCat = st.pgId === 'maya' ? null : catBySlug[st.pgId];
     const pg = this.gvals(pk, { sel: st.sel, onSel: n => this.setState({ sel: this.state.sel === n.id ? null : n.id }), hidden: st.pgId === 'maya' ? st.hidden : null, lblAll: st.pgId !== 'maya' });
     const me = this.gvals('me', { sel: st.meSel, onSel: n => this.meClick(n) });
     const ls = LSTEPS[Math.min(st.lessonStep, 5)];
@@ -371,9 +447,26 @@ class App extends Component {
       const oid = e.from === st.sel ? e.to : e.from; const o = pgById[oid];
       return { d: e.from === st.sel ? '→' : '←', verb: this.verbL(e.lbl), other: (zh && o.zh) ? o.zh : o.label, card: e.card || '', onC: () => this.setState({ sel: oid }) };
     }) : [];
-    const pgPicker = [{ t: s.play.pickerMaya, id: 'maya' }].concat(CATS.map(c => ({ t: c.name, id: c.id }))).map(p => ({ t: p.t, bg: st.pgId === p.id ? '#f5f5f7' : 'rgba(255,255,255,0.05)', fg: st.pgId === p.id ? '#08080d' : 'rgba(255,255,255,0.65)', onC: () => this.switchPg(p.id) }));
-    const catCards = [{ domain: s.cat.personal, ac: 'oklch(0.74 0.14 252)', badge: s.cat.badgePoint, name: s.cat.mayaName, desc: s.cat.mayaDesc, dots: ['role', 'value', 'habit', 'skill', 'person', 'goal'].map(t => ({ c: T[t].c })), meta: s.cat.mayaMeta, onC: () => this.loadCat('maya') }]
-      .concat(CATS.map((c, i) => ({ domain: zh ? c.domainZh : c.domain, ac: PAL[i % PAL.length], badge: s.cat.badgeOfficial, name: c.name, desc: zh ? c.descZh : c.desc, dots: c.n.map((x, j) => ({ c: PAL[j % PAL.length] })), meta: s.cat.catMeta(c.n.length, c.e.length), onC: () => this.loadCat(c.id) })));
+    // Grouped, filterable picker over the whole imported catalogue.
+    const q = st.catQuery.trim().toLowerCase();
+    const match = (e) => !q || (e.name + ' ' + (e.desc || '') + ' ' + (e.descZh || '') + ' ' + (e.author || '')).toLowerCase().includes(q);
+    const pill = (id, label) => ({ id, t: label, bg: st.pgId === id ? '#f5f5f7' : 'rgba(255,255,255,0.05)', fg: st.pgId === id ? '#08080d' : 'rgba(255,255,255,0.65)', onC: () => this.switchPg(id) });
+    const inGroup = (g) => CATALOG.filter(c => c.group === 'official' && (g === 'labs' ? LAB_SLUGS.includes(c.slug) : !LAB_SLUGS.includes(c.slug))).filter(match);
+    const pgGroups = [
+      { key: 'personal', n: s.groups.personal, items: (!q || s.play.pickerMaya.toLowerCase().includes(q) || 'maya'.includes(q)) ? [pill('maya', s.play.pickerMaya)] : [] },
+      { key: 'official', n: s.groups.official, items: inGroup('official').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + c.name)) },
+      { key: 'labs', n: s.groups.labs, items: inGroup('labs').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + c.name)) },
+      { key: 'community', n: s.groups.community, items: CATALOG.filter(c => c.group === 'community').filter(match).map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + c.name)) }
+    ].filter(g => g.items.length);
+    const pgTotal = CATALOG.length + 1;
+    // Step control: full map plus each captured build stage
+    const stepBtns = (curCat && curCat.stepCount) ? Array.from({ length: curCat.stepCount }, (_, i) => ({
+      t: String(i + 1), on: st.catStep === i,
+      onC: () => { this.setState({ catStep: i, sel: null }); this.ensureCat(curCat.slug, i); }
+    })).concat(this.onto[curCat.slug] && this.onto[curCat.slug].final ? [{
+      t: s.pg.full, on: st.catStep === null,
+      onC: () => { this.setState({ catStep: null, sel: null }); this.ensureCat(curCat.slug, null); }
+    }] : []) : [];
     const pgLegend = ['role', 'value', 'habit', 'skill', 'person', 'goal'].map(t => ({ n: s.T[t][0], c: T[t].c, o: st.hidden[t] ? 0.35 : 1, bg: st.hidden[t] ? 'transparent' : 'rgba(255,255,255,0.05)', onT: () => { const h = { ...this.state.hidden }; h[t] = !h[t]; this.setState({ hidden: h }); } }));
     const cats = ['role', 'value', 'habit', 'skill', 'person', 'goal'];
     const chip = (cat) => {
@@ -425,8 +518,48 @@ class App extends Component {
     const meSelN = st.meSel && this.sims.me ? this.sims.me.nodes.find(n => n.id === st.meSel) : null;
     let meSelDeg = 0; if (meSelN && this.sims.me) this.sims.me.edges.forEach(e => { if (e.from === st.meSel || e.to === st.meSel) meSelDeg++; });
     const verbs = VERBS.map(v => ({ t: this.verbL(v), bg: st.verb === v ? '#f5f5f7' : 'rgba(255,255,255,0.06)', fg: st.verb === v ? '#08080d' : 'rgba(255,255,255,0.7)', onC: () => this.setState({ verb: v }) }));
+
+    // ---- imported curriculum: 13 paths / 61 modules ----
+    const courseCards = COURSES.map(c => ({
+      slug: c.slug, icon: c.icon, title: c.title, desc: c.desc,
+      type: c.type === 'lab' ? s.courses.typeLab : s.courses.typePath,
+      isLab: c.type === 'lab',
+      meta: s.courses.modules(c.articles.length),
+      onC: () => this.go('course', c.slug)
+    }));
+    const curCourse = st.route === 'course' ? courseBySlug[st.rA] : (st.route === 'module' ? courseBySlug[st.rA] : null);
+    const curArtIdx = (curCourse && st.route === 'module') ? Math.max(0, curCourse.articles.findIndex(a => a.slug === st.rB)) : 0;
+    const curArt = curCourse ? curCourse.articles[curArtIdx] : null;
+    const courseVals = {
+      courseCards,
+      coKicker: s.courses.kicker, coH2: s.courses.h2, coP: s.courses.p,
+      coBack: s.courses.back, coOpen: s.courses.open, coDoneH: s.courses.done, coDoneP: s.courses.doneP,
+      coOwnH: s.courses.ownSchool, coOwnP: s.courses.ownSchoolP,
+      cName: curCourse ? curCourse.title : '', cDesc: curCourse ? curCourse.desc : '', cIcon: curCourse ? curCourse.icon : '',
+      cType: curCourse ? (curCourse.type === 'lab' ? s.courses.typeLab : s.courses.typePath) : '',
+      cModules: curCourse ? curCourse.articles.map((a, i) => ({
+        n: String(i + 1).padStart(2, '0'), t: a.title, d: a.desc,
+        onC: () => this.go('module', curCourse.slug, a.slug)
+      })) : [],
+      cCount: curCourse ? s.courses.modules(curCourse.articles.length) : '',
+      mTitle: curArt ? curArt.title : '', mDesc: curArt ? curArt.desc : '',
+      mNum: curCourse && curArt ? s.courses.mod(curArtIdx + 1, curCourse.articles.length) : '',
+      mHtml: st.mdHtml, mLoading: st.mdLoading, mLoadingLbl: s.pg.loading,
+      mCourseName: curCourse ? curCourse.title : '',
+      mBackCourse: () => this.go('course', st.rA),
+      mPrev: (curCourse && curArtIdx > 0) ? () => this.go('module', curCourse.slug, curCourse.articles[curArtIdx - 1].slug) : null,
+      mNext: (curCourse && curArtIdx < curCourse.articles.length - 1) ? () => this.go('module', curCourse.slug, curCourse.articles[curArtIdx + 1].slug) : null,
+      mPrevLbl: s.courses.prev, mNextLbl: s.courses.next,
+      mLast: !!(curCourse && curArtIdx === curCourse.articles.length - 1),
+      mEmbed: curArt && curArt.ref ? catBySlug[curArt.ref.slug] : null,
+      mEmbedVals: (curArt && curArt.ref) ? this.gvals(this.pgKey(curArt.ref.slug, curArt.ref.step ? curArt.ref.step - 1 : null), { lblAll: true }) : { nodes: [], edges: [], tags: [] },
+      mOpenPg: (curArt && curArt.ref) ? () => this.loadCat(curArt.ref.slug) : null,
+      mOpenPgLbl: s.courses.openInPg
+    };
     return {
-      rHome: r === 'home', rLearn: r === 'learn', rLesson: r === 'lesson', rPlay: r === 'play', rBuild: r === 'build', rMe: r === 'me', rCat: r === 'cat',
+      rHome: r === 'home', rLearn: r === 'learn', rLesson: r === 'lesson', rPlay: r === 'play', rBuild: r === 'build', rMe: r === 'me',
+      rCourse: r === 'course', rModule: r === 'module',
+      ...courseVals,
       navTabs,
       goHome: () => this.go('home'), goLearn: () => this.go('learn'), goLesson: () => this.go('lesson'), goPlay: () => this.go('play'), goBuild: () => this.go('build'), goBegin: () => this.go(st.me ? 'me' : 'build'), goCat: () => this.go('cat'),
       langBtn: s.langBtn, toggleLang: () => this.toggleLang(), s,
@@ -446,11 +579,17 @@ class App extends Component {
       q1fbC: st.q1 === QUIZ[0].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
       q2fbC: st.q2 === QUIZ[1].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
       quizDone, lessons,
-      pgNodes: pg.nodes, pgEdges: pg.edges, pgLegend, pgPicker, catCards,
+      pgNodes: pg.nodes, pgEdges: pg.edges, pgLegend, pgGroups, stepBtns,
+      pgQuery: st.catQuery, pgOnQuery: (e) => this.setState({ catQuery: e.target.value }),
+      pgCount: s.pg.count(pgTotal), pgSearchPh: s.pg.search, pgNoMatch: !pgGroups.length,
+      pgStepsLbl: s.pg.steps, pgStepHint: s.pg.stepHint, pgOfficialNote: s.pg.officialNote,
+      pgAuthor: (curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : '',
+      pgRdf: curCat ? curCat.rdf : '', pgRdfLbl: s.pg.rdfLink,
+      pgLoading: !!curCat && !this.sims[pk], pgLoadingLbl: s.pg.loading,
       pgTitle: curCat ? curCat.name + '.' : s.play.mayaTitle,
-      pgDesc: curCat ? ((zh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
+      pgDesc: curCat ? ((zh && curCat.descZh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
       pgLegendOn: st.pgId === 'maya', pgInfoOn: !!curCat,
-      pgInfo: curCat ? s.play.info(curCat.n.length, curCat.e.length) : '',
+      pgInfo: curCat ? s.play.info(curCat.entities, curCat.relationships) : '',
       inspHint: curCat ? s.play.hintCat : s.play.hintMaya,
       inspDescOn: !!(selN && selN.desc), inspDesc: (selN && selN.desc) || '',
       inspOn: !!selN, inspOff: !selN,
@@ -497,7 +636,7 @@ class App extends Component {
    mygorithm</button>
   <div style="flex:1;"></div>
   <div class="nav-tabs" style="display:flex;align-items:center;gap:26px;">
-   ${v.navTabs.map(t => html`<button class="navlink" onClick=${t.onC} style="background:none;border:none;font-family:inherit;font-size:14px;font-weight:500;color:${t.c};cursor:pointer;padding:6px 0;transition:color 0.2s;white-space:nowrap;">${t.l}</button>`)}
+   ${v.navTabs.filter(t => t.show !== false).map(t => html`<button class="navlink" onClick=${t.onC} style="background:none;border:none;font-family:inherit;font-size:14px;font-weight:500;color:${t.c};cursor:pointer;padding:6px 0;transition:color 0.2s;white-space:nowrap;">${t.l}</button>`)}
    <button class="pill" onClick=${v.toggleLang} title="中文 / English" style="background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;">${v.langBtn}</button>
    <button class="btn-white" onClick=${v.goBegin} style="background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:8px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.nav.begin}</button>
   </div>
@@ -630,7 +769,7 @@ ${v.rHome && html`
      <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;color:rgba(255,255,255,0.35);">${s.footer.learn}</div>
      <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l1}</button>
      <button class="navlink" onClick=${v.goLesson} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l2}</button>
-     <button class="navlink" onClick=${v.goCat} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l3}</button>
+     <button class="navlink" onClick=${v.goPlay} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l3}</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start;">
      <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;color:rgba(255,255,255,0.35);">${s.footer.doo}</div>
@@ -663,34 +802,106 @@ ${v.rLearn && html`
      <div style="font-size:12px;font-weight:600;letter-spacing:0.06em;color:${L.bc};border:1px solid ${L.bb};border-radius:999px;padding:5px 12px;white-space:nowrap;">${L.badge}</div>
     </div>`)}
   </div>
+
+  <div style="margin:80px 0 0;padding-top:56px;border-top:1px solid rgba(255,255,255,0.08);">
+   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${v.coKicker}</div>
+   <h2 style="margin:12px 0 14px;font-size:clamp(30px,4vw,44px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;">${v.coH2}</h2>
+   <p style="margin:0 0 36px;font-size:17px;line-height:1.6;color:rgba(255,255,255,0.55);max-width:660px;text-wrap:pretty;">${v.coP}</p>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;">
+    ${v.courseCards.map(c => html`
+     <div class="card-h" onClick=${c.onC} style="display:flex;flex-direction:column;gap:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:22px;padding:26px;cursor:pointer;transition:all 0.25s;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+       <div style="font-size:26px;line-height:1;">${c.icon}</div>
+       <div style="font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${c.isLab ? 'oklch(0.8 0.12 80)' : 'rgba(255,255,255,0.4)'};border:1px solid ${c.isLab ? 'oklch(0.8 0.12 80 / 0.35)' : 'rgba(255,255,255,0.14)'};border-radius:999px;padding:4px 10px;white-space:nowrap;">${c.type}</div>
+      </div>
+      <div style="font-size:19px;font-weight:700;letter-spacing:-0.015em;margin-top:4px;">${c.title}</div>
+      <p style="margin:0;font-size:14.5px;line-height:1.55;color:rgba(255,255,255,0.55);flex:1;">${c.desc}</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;">
+       <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${c.meta}</div>
+       <div style="font-size:13.5px;font-weight:600;color:oklch(0.74 0.14 252);white-space:nowrap;">${v.coOpen}</div>
+      </div>
+     </div>`)}
+   </div>
+   <div style="margin-top:32px;font-size:12.5px;color:rgba(255,255,255,0.35);max-width:680px;line-height:1.6;">${s.cat.note}</div>
+  </div>
  </div>
 </div>`}
 
-${v.rCat && html`
-<div style="min-height:100vh;padding:140px 28px 120px;">
- <div style="max-width:1180px;margin:0 auto;animation:rise 0.6s both;">
-  <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.cat.kicker}</div>
-  <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">${s.cat.h2}</h2>
-  <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:660px;text-wrap:pretty;">${s.cat.p}</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px;">
-   ${v.catCards.map(c => html`
-    <div class="card-h" onClick=${c.onC} style="display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:28px;cursor:pointer;transition:all 0.25s;">
-     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-      <div style="font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${c.ac};">${c.domain}</div>
-      <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;color:rgba(255,255,255,0.4);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:4px 10px;white-space:nowrap;">${c.badge}</div>
+${v.rCourse && html`
+<div style="min-height:100vh;padding:118px 28px 110px;">
+ <div style="max-width:880px;margin:0 auto;animation:rise 0.6s both;">
+  <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:6px 0;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;">${v.coBack}</button>
+  <div style="display:flex;align-items:center;gap:14px;margin-top:22px;">
+   <div style="font-size:38px;line-height:1;">${v.cIcon}</div>
+   <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;color:rgba(255,255,255,0.45);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:5px 12px;">${v.cType}</div>
+  </div>
+  <h2 style="margin:16px 0 12px;font-size:clamp(34px,4.6vw,52px);font-weight:700;letter-spacing:-0.03em;line-height:1.05;">${v.cName}</h2>
+  <p style="margin:0 0 10px;font-size:18px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">${v.cDesc}</p>
+  <div style="font-size:13px;color:rgba(255,255,255,0.4);margin-bottom:36px;">${v.cCount}</div>
+  <div style="display:flex;flex-direction:column;gap:12px;">
+   ${v.cModules.map(m => html`
+    <div class="row-h" onClick=${m.onC} style="display:flex;align-items:center;gap:22px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:22px 26px;cursor:pointer;transition:all 0.25s;">
+     <div style="font-size:15px;font-weight:600;color:rgba(255,255,255,0.35);font-variant-numeric:tabular-nums;min-width:28px;">${m.n}</div>
+     <div style="flex:1;min-width:180px;">
+      <div style="font-size:17.5px;font-weight:600;letter-spacing:-0.01em;">${m.t}</div>
+      <div style="font-size:14px;color:rgba(255,255,255,0.5);margin-top:4px;line-height:1.5;">${m.d}</div>
      </div>
-     <div style="font-size:21px;font-weight:700;letter-spacing:-0.015em;">${c.name}</div>
-     <p style="margin:0;font-size:14.5px;line-height:1.55;color:rgba(255,255,255,0.55);flex:1;">${c.desc}</p>
-     <div style="display:flex;gap:6px;">
-      ${c.dots.map(d => html`<span style="width:9px;height:9px;border-radius:50%;background:${d.c};display:inline-block;"></span>`)}
-     </div>
-     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;">
-      <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${c.meta}</div>
-      <div style="font-size:13.5px;font-weight:600;color:oklch(0.74 0.14 252);white-space:nowrap;">${s.cat.open}</div>
-     </div>
+     <div style="font-size:13.5px;font-weight:600;color:oklch(0.74 0.14 252);white-space:nowrap;">${v.coOpen}</div>
     </div>`)}
   </div>
-  <div style="margin-top:36px;font-size:12.5px;color:rgba(255,255,255,0.35);max-width:660px;line-height:1.6;">${s.cat.note}</div>
+ </div>
+</div>`}
+
+${v.rModule && html`
+<div style="min-height:100vh;padding:118px 28px 110px;">
+ <div style="max-width:1240px;margin:0 auto;">
+  <button class="navlink" onClick=${v.mBackCourse} style="background:none;border:none;padding:6px 0;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;">← ${v.mCourseName}</button>
+  <div class="mod-grid" style="display:grid;grid-template-columns:minmax(0,1fr) ${v.mEmbed ? '440px' : '0px'};gap:${v.mEmbed ? '44px' : '0'};margin-top:26px;align-items:start;">
+   <div style="min-width:0;">
+    <div style="font-size:12.5px;font-weight:600;letter-spacing:0.14em;color:oklch(0.72 0.14 255);">${v.mNum}</div>
+    <h2 style="margin:12px 0 10px;font-size:clamp(30px,3.8vw,44px);font-weight:700;letter-spacing:-0.028em;line-height:1.07;text-wrap:balance;">${v.mTitle}</h2>
+    <p style="margin:0 0 30px;font-size:17px;line-height:1.6;color:rgba(255,255,255,0.55);text-wrap:pretty;">${v.mDesc}</p>
+    ${v.mLoading && html`<div style="font-size:14px;color:rgba(255,255,255,0.4);padding:40px 0;">${v.mLoadingLbl}</div>`}
+    <div class="prose" dangerouslySetInnerHTML=${{ __html: v.mHtml }}></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:44px;flex-wrap:wrap;">
+     <div>${v.mPrev && html`<button class="navlink" onClick=${v.mPrev} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;padding:12px 0;">${v.mPrevLbl}</button>`}</div>
+     <div>${v.mNext && html`<button class="btn-primary-sm" onClick=${v.mNext} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:13px 24px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.25s;">${v.mNextLbl}</button>`}</div>
+    </div>
+    ${v.mLast && html`
+     <div style="background:linear-gradient(160deg, oklch(0.3 0.06 265 / 0.3), rgba(255,255,255,0.03));border:1px solid oklch(0.6 0.14 260 / 0.5);border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:12px;margin-top:34px;">
+      <div style="font-size:19px;font-weight:700;">${v.coDoneH}</div>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.6);">${v.coDoneP}</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;">
+       <button class="btn-white" onClick=${v.goLearn} style="background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:12px 22px;font-family:inherit;font-size:14.5px;font-weight:600;cursor:pointer;">${v.coBack}</button>
+       <button class="btn-link" onClick=${v.goBegin} style="background:none;border:none;font-family:inherit;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);cursor:pointer;padding:12px 4px;">${s.cards.c3a}</button>
+      </div>
+     </div>`}
+   </div>
+   ${v.mEmbed && html`
+   <div class="mod-side" style="position:sticky;top:96px;">
+    <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:24px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:24px 24px;">
+     <div style="padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div style="font-size:13px;font-weight:600;">${v.mEmbed.icon} ${v.mEmbed.name}</div>
+      <div style="font-size:11.5px;color:rgba(255,255,255,0.4);font-variant-numeric:tabular-nums;">${v.mEmbedVals.nodes.length} · ${v.mEmbedVals.edges.length}</div>
+     </div>
+     <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:420px;display:block;touch-action:none;user-select:none;">
+      <defs><marker id="ah-mod" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
+      ${v.mEmbedVals.edges.map(e => html`<g>
+        <line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-mod)"></line>
+        <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="11" font-style="italic" fill="#ffffff" fill-opacity="0.7" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
+       </g>`)}
+      ${v.mEmbedVals.nodes.map(n => html`<g style="cursor:grab;">
+        <circle cx=${n.x} cy=${n.y} r=${n.hr} fill="transparent" onPointerDown=${n.onD}></circle>
+        <circle cx=${n.x} cy=${n.y} r=${n.r} fill=${n.f} opacity=${n.o} stroke=${n.sc} stroke-width=${n.sw} onPointerDown=${n.onD}></circle>
+        <text x=${n.x} y=${n.ly} text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" fill-opacity=${n.lo} stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;font-family:inherit;">${n.lbl}</text>
+       </g>`)}
+     </svg>
+     <div style="padding:12px 18px;border-top:1px solid rgba(255,255,255,0.07);">
+      <button class="btn-link" onClick=${v.mOpenPg} style="background:none;border:none;font-family:inherit;font-size:13px;font-weight:600;color:oklch(0.74 0.14 252);cursor:pointer;padding:2px 0;">${v.mOpenPgLbl}</button>
+     </div>
+    </div>
+   </div>`}
+  </div>
  </div>
 </div>`}
 
@@ -802,9 +1013,28 @@ ${v.rPlay && html`
      </button>`)}
    </div>
   </div>
-  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;">
-   ${v.pgPicker.map(p => html`<button class="pill" onClick=${p.onC} style="background:${p.bg};color:${p.fg};border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:8px 16px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;">${p.t}</button>`)}
+  <div style="display:flex;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap;">
+   <input class="input" value=${v.pgQuery} onInput=${v.pgOnQuery} placeholder=${v.pgSearchPh} style="flex:1;min-width:220px;max-width:320px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:10px 14px;color:#f5f5f7;font-family:inherit;font-size:14px;outline:none;" />
+   <div style="font-size:12.5px;color:rgba(255,255,255,0.35);font-variant-numeric:tabular-nums;">${v.pgCount}</div>
   </div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px;">
+   ${v.pgGroups.map(g => html`
+    <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+     <div style="font-size:10.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.32);padding:9px 0;min-width:72px;">${g.n}</div>
+     <div style="display:flex;flex-wrap:wrap;gap:7px;flex:1;">
+      ${g.items.map(p => html`<button class="pill" onClick=${p.onC} style="background:${p.bg};color:${p.fg};border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;">${p.t}</button>`)}
+     </div>
+    </div>`)}
+   ${v.pgNoMatch && html`<div style="font-size:14px;color:rgba(255,255,255,0.4);padding:8px 0;">${v.pgNoMatch && s.pg.none}</div>`}
+  </div>
+  ${v.stepBtns.length > 0 && html`
+  <div style="display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap;">
+   <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.32);">${v.pgStepsLbl}</div>
+   <div style="display:flex;gap:5px;flex-wrap:wrap;">
+    ${v.stepBtns.map(b => html`<button class="pill" onClick=${b.onC} style="background:${b.on ? '#f5f5f7' : 'rgba(255,255,255,0.05)'};color:${b.on ? '#08080d' : 'rgba(255,255,255,0.6)'};border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:6px 13px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;font-variant-numeric:tabular-nums;">${b.t}</button>`)}
+   </div>
+   <div style="font-size:12px;color:rgba(255,255,255,0.35);">${v.pgStepHint}</div>
+  </div>`}
   <div class="pg-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:18px;align-items:stretch;">
    <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:540px;height:66vh;">
     <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;">
@@ -851,6 +1081,8 @@ ${v.rPlay && html`
       <p style="margin:0;font-size:14px;line-height:1.55;color:rgba(255,255,255,0.45);">${v.inspHint}</p>
      </div>`}
     <div style="height:1px;background:rgba(255,255,255,0.08);"></div>
+    ${v.pgAuthor && html`<div style="font-size:12px;color:rgba(255,255,255,0.4);">${v.pgAuthor}</div>`}
+    ${v.pgRdf && html`<a href=${v.pgRdf} target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:600;color:oklch(0.74 0.14 252);">${v.pgRdfLbl}</a>`}
     <button class="btn-ghost" onClick=${v.goBuild} style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.85);border-radius:14px;padding:13px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.play.mapMe}</button>
    </div>
   </div>

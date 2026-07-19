@@ -1,13 +1,22 @@
 mygorithm — third-party notices
 ================================
 
-The six 'Official' catalogue/playground ontologies (Fourth Coffee, E-Commerce
-Platform, Healthcare System, Banking & Finance, Smart Manufacturing, University
-System) are reproduced from Microsoft's open-source Ontology Playground:
+This site reproduces content from Microsoft's open-source Ontology Playground:
 https://github.com/microsoft/Ontology-Playground
-(src/data/sampleOntologies.ts and catalogue/official/cosmic-coffee), under the
-MIT License reproduced below. mygorithm is an independent project, unaffiliated
-with Microsoft.
+
+Imported in full and served here under the MIT License reproduced below:
+
+  * All official sample ontologies, including every intermediate build step
+    (Fourth Coffee, E-Commerce Platform, Healthcare System, Banking & Finance,
+    Smart Manufacturing, University System, FIBO Loans Lab, FIBO Risk Lab,
+    Retail Supply Chain, Zava Grove-to-Shelf)
+  * All community-contributed ontologies, credited to their individual authors
+    as recorded in each entry's metadata
+  * The complete learning curriculum (13 paths and labs, 61 modules)
+  * The original RDF/XML source files and the reference dataset
+
+Ontology schemas and course text are presented in their original English.
+mygorithm is an independent project, unaffiliated with Microsoft or Halter.
 
 MIT License
 

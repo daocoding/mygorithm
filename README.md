@@ -5,7 +5,8 @@
 Personal-ontology site: learn ontology from first principles (Ontology School), explore
 **Maya's personal map plus the six official sample ontologies from Microsoft's MIT-licensed
 Ontology Playground** (Fourth Coffee, E-Commerce, Healthcare, Banking & Finance, Smart
-Manufacturing, University) in a fully interactive playground, then build your own mygorithm —
+Manufacturing, University), the advanced labs, and every community contribution in a
+fully interactive playground — with build-step playback — then build your own mygorithm —
 kept in localStorage, exportable as RDF/OWL, and hand-off-able to any AI coach via
 **Coach Pack** ([site/coachpack.js](site/coachpack.js)): one markdown artifact carrying the
 map, computed diagnostics, and the coaching protocol, so any agent — Claude, a local model,
@@ -14,6 +15,27 @@ a coaching bot — is a valid coaching runtime. The protocol travels with the da
 Implemented from the Claude Design project **"Mygorithm Frontend Design"**
 (`design/Mygorithm.dc.html`, kept for reference). Hero = the **living graph** variant
 (Hero 03, Tony's pick); the design-tool hero switcher is intentionally not shipped.
+
+## Upstream import (everything from the open-source repo)
+
+`tools/import-ms-repo.mjs` mirrors **all content** from
+[microsoft/Ontology-Playground](https://github.com/microsoft/Ontology-Playground) (MIT):
+
+```bash
+git clone --depth 1 https://github.com/microsoft/Ontology-Playground /tmp/msrepo
+node tools/import-ms-repo.mjs /tmp/msrepo     # regenerates site/gen + site/catalogue + site/learn
+node tools/test-markdown.mjs                   # renders all modules, asserts renderer health
+```
+
+Imported: **27 ontologies** (10 official + 17 community) · **37 step versions** ·
+**61 raw RDF files** · **13 learning paths / 61 modules** · the reference dataset.
+The importer parses RDF at full fidelity (classes, datatype properties with
+units/enums/identifiers, object properties with cardinality) and **fails the build**
+if any course embed doesn't resolve to an imported ontology.
+
+Not imported (app implementation, not content — mygorithm covers these its own way):
+the repo's React/Vite source, its Azure `api/generate-ontology` function, GitHub
+OAuth/embed infrastructure, and its authoring docs.
 
 ## Stack
 
