@@ -5,7 +5,7 @@
 // design comp; the design tool's hero switcher is intentionally not shipped.
 
 import { html, render, Component } from './vendor/preact-htm.module.js';
-import { T, VERBS, PAL, SUG, SUG_ZH, LSTEPS, LESSONS, QUIZ, MAYA, HERO, LES, LESTAGS } from './data.js';
+import { T, VERBS, PAL, SUG, SUG_ZH, LESSONS, LESSONS_LATER, LESSON_LIB, MAYA, HERO } from './data.js';
 import { buildCoachPack } from './coachpack.js';
 import { STR, VERB_ZH, initialLang } from './i18n.js';
 import { CATALOG } from './gen/catalog-index.js';
@@ -40,7 +40,8 @@ class App extends Component {
       lang: initialLang(),
       route: h.route, rA: h.a, rB: h.b,
       catStep: null, catQuery: '', mdHtml: '', mdLoading: false,
-      lessonStep: 0, q1: null, q2: null, sel: 'cur', hidden: {}, pgId: h.route === 'play' && h.a ? h.a : 'maya', buildStep: 0,
+      lessonId: (h.route === 'lesson' && LESSON_LIB[h.a]) ? h.a : '01',
+      lessonStep: 0, quiz: {}, sel: 'cur', hidden: {}, pgId: h.route === 'play' && h.a ? h.a : 'maya', buildStep: 0,
       picks: { role: [], value: [], habit: [], skill: [], person: [], goal: [] },
       ins: { role: '', value: '', habit: '', skill: '', person: '', goal: '' },
       att: {}, me: null, connect: false, linkFrom: null, verb: 'relates to', meSel: null, toast: ''
@@ -135,7 +136,7 @@ class App extends Component {
 
   componentDidMount() {
     this.sims.hero = this.mkSim(HERO.n, HERO.e, 760, 560);
-    this.sims.lesson = this.mkSim(LES.n, LES.e, 720, 520);
+    this.buildLessonSim(this.state.lessonId);
     this.sims.play = this.mkSim(MAYA.n, MAYA.e, 980, 640);
     try { const s = JSON.parse(localStorage.getItem('mygorithm.v1') || 'null'); if (s && s.nodes && s.nodes.length) { this.sims.me = this.simFrom(s); this.setState({ me: s }); } } catch (err) {}
     this._mv = (e) => this.onMove(e);
@@ -169,6 +170,9 @@ class App extends Component {
     const h = parseHash();
     if (h.route === 'play' && h.a) this.switchPg(h.a);
     if (h.route === 'module') this.loadModule(h.a, h.b);
+    if (h.route === 'lesson' && h.a && LESSON_LIB[h.a] && h.a !== this.state.lessonId) {
+      this.buildLessonSim(h.a); this.setState({ lessonId: h.a, lessonStep: 0 });
+    }
   }
   componentWillUnmount() {
     cancelAnimationFrame(this.raf);
@@ -190,7 +194,11 @@ class App extends Component {
   toggleLang() {
     const lang = this.state.lang === 'zh' ? 'en' : 'zh';
     try { localStorage.setItem('mygorithm.lang', lang); } catch (err) {}
-    this.setState({ lang }, () => this.applyLangMeta());
+    this.setState({ lang }, () => {
+      this.applyLangMeta();
+      // a module open on screen must swap to the other language's text
+      if (this.state.route === 'module') this.loadModule(this.state.rA, this.state.rB);
+    });
   }
 
   /* ---------- routing ---------- */
@@ -221,6 +229,9 @@ class App extends Component {
     this.setState({ route: h.route, rA: h.a, rB: h.b });
     if (h.route === 'module') this.loadModule(h.a, h.b);
     if (h.route === 'play' && h.a && h.a !== st.pgId) this.switchPg(h.a);
+    if (h.route === 'lesson' && h.a && LESSON_LIB[h.a] && h.a !== st.lessonId) {
+      this.buildLessonSim(h.a); this.setState({ lessonId: h.a, lessonStep: 0 });
+    }
   }
 
   /* ---------- playground ---------- */
@@ -269,19 +280,43 @@ class App extends Component {
     const c = courseBySlug[courseSlug]; if (!c) return;
     const a = c.articles.find(x => x.slug === articleSlug) || c.articles[0]; if (!a) return;
     if (a.ref) this.ensureCat(a.ref.slug, a.ref.step ? a.ref.step - 1 : null);
-    const key = a.file;
+    // serve the 中文 module when the site is in Chinese and one exists
+    const file = (this.state.lang === 'zh' && a.fileZh) ? a.fileZh : a.file;
+    const key = file;
     if (this.mdCache[key]) { this.setState({ mdHtml: this.mdCache[key], mdLoading: false }); return; }
     this.setState({ mdHtml: '', mdLoading: true });
-    fetch('./' + a.file + ASSET_V)
+    fetch('./' + file + ASSET_V)
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(txt => { const h = renderMarkdown(txt); this.mdCache[key] = h; this.setState({ mdHtml: h, mdLoading: false }); })
       .catch(err => { console.warn('module load failed', key, err); this.setState({ mdHtml: '', mdLoading: false }); });
   }
   notify(m) { clearTimeout(this._tt); this.setState({ toast: m }); this._tt = setTimeout(() => this.setState({ toast: '' }), 2600); }
+  buildLessonSim(id) {
+    const g = (LESSON_LIB[id] || LESSON_LIB['01']).graph;
+    this.sims.lesson = this.mkSim(g.n, g.e, 720, 520);
+  }
+  openLesson(id) {
+    if (!LESSON_LIB[id]) id = '01';
+    if (id !== this.state.lessonId) { this.buildLessonSim(id); this.setState({ lessonId: id, lessonStep: 0 }); }
+    this.go('lesson', id);
+  }
   setLessonStep(n) {
     n = Math.max(0, Math.min(6, n));
     if (this.sims.lesson) this.sims.lesson.alpha = Math.max(this.sims.lesson.alpha, 0.5);
     this.setState({ lessonStep: n });
+  }
+  // per-lesson answers so finishing 02 doesn't mark 03 complete
+  setAnswer(qi, j) {
+    const id = this.state.lessonId;
+    const quiz = { ...this.state.quiz };
+    quiz[id] = { ...(quiz[id] || {}) };
+    quiz[id][qi === 0 ? 'q1' : 'q2'] = j;
+    this.setState({ quiz });
+  }
+  answers(id) { return this.state.quiz[id || this.state.lessonId] || {}; }
+  lessonDone(id) {
+    const a = this.answers(id), lib = LESSON_LIB[id];
+    return !!lib && a.q1 === lib.quiz[0].a && a.q2 === lib.quiz[1].a;
   }
 
   /* ---------- builder ---------- */
@@ -426,7 +461,16 @@ class App extends Component {
       };
     });
     let tags = [];
-    if (key === 'lesson' && step === 2) { tags = LESTAGS.map(t => { const n = byId[t.id]; return { x: +n.x.toFixed(1), y: +(n.y - n.r - 12).toFixed(1), t: (this.state.lang === 'zh' && t.tz) ? t.tz : t.t }; }); }
+    if (key === 'lesson') {
+      const cfg = LESSON_LIB[this.state.lessonId] || LESSON_LIB['01'];
+      (cfg.tags || []).forEach(group => {
+        if (group.step !== step) return;
+        group.items.forEach(t => {
+          const n = byId[t.id]; if (!n) return;
+          tags.push({ x: +n.x.toFixed(1), y: +(n.y - n.r - 12).toFixed(1), t: (this.state.lang === 'zh' && t.tz) ? t.tz : t.t });
+        });
+      });
+    }
     return { nodes, edges, tags };
   }
 
@@ -444,6 +488,9 @@ class App extends Component {
     const curCat = st.pgId === 'maya' ? null : catBySlug[st.pgId];
     const pg = this.gvals(pk, { sel: st.sel, onSel: n => this.setState({ sel: this.state.sel === n.id ? null : n.id }), hidden: st.pgId === 'maya' ? st.hidden : null, lblAll: st.pgId !== 'maya' });
     const me = this.gvals('me', { sel: st.meSel, onSel: n => this.meClick(n) });
+    const LIB = LESSON_LIB[st.lessonId] || LESSON_LIB['01'];
+    const LSTEPS = LIB.steps, QUIZ = LIB.quiz;
+    const ans = this.answers();
     const ls = LSTEPS[Math.min(st.lessonStep, 5)];
     const lsQuiz = st.lessonStep === 6;
     const lsDots = [0, 1, 2, 3, 4, 5, 6].map(i => ({ bg: i <= st.lessonStep ? '#f5f5f7' : 'rgba(255,255,255,0.18)' }));
@@ -454,15 +501,28 @@ class App extends Component {
         else if (j === pick) { bg = 'oklch(0.62 0.19 25 / 0.12)'; bc = 'oklch(0.62 0.19 25 / 0.6)'; fg = '#ffe9e6'; ic = '✕'; }
         else if (j === a && pick !== a) { bc = 'oklch(0.72 0.15 150 / 0.4)'; }
       }
-      return { t, bg, bc, fg, ic, onC: () => this.setState(qi === 0 ? { q1: j } : { q2: j }) };
+      return { t, bg, bc, fg, ic, onC: () => this.setAnswer(qi, j) };
     });
-    const quizDone = st.q1 === QUIZ[0].a && st.q2 === QUIZ[1].a;
-    const lessons = LESSONS.map((L, i) => {
-      const badge = i === 0 ? (quizDone ? s.learn.badgeDone : s.learn.badgeNew) : s.learn.badgeSoon;
-      const bc = i === 0 ? (quizDone ? 'oklch(0.75 0.14 150)' : 'oklch(0.75 0.14 252)') : 'rgba(255,255,255,0.35)';
-      const bb = i === 0 ? (quizDone ? 'oklch(0.75 0.14 150 / 0.4)' : 'oklch(0.75 0.14 252 / 0.4)') : 'rgba(255,255,255,0.14)';
-      return { n: L.n, t: zh ? L.tz : L.t, d: zh ? L.dz : L.d, badge, bc, bb, open: !!L.open, o: L.open ? 1 : 0.42, cur: L.open ? 'pointer' : 'default', onC: L.open ? () => this.go('lesson') : () => {} };
+    const quizDone = ans.q1 === QUIZ[0].a && ans.q2 === QUIZ[1].a;
+    const lessons = LESSONS.map(L => {
+      const done = this.lessonDone(L.n);
+      const badge = done ? s.learn.badgeDone : s.learn.badgeNew;
+      const bc = done ? 'oklch(0.75 0.14 150)' : 'oklch(0.75 0.14 252)';
+      const bb = done ? 'oklch(0.75 0.14 150 / 0.4)' : 'oklch(0.75 0.14 252 / 0.4)';
+      return { n: L.n, t: zh ? L.tz : L.t, d: zh ? L.dz : L.d, badge, bc, bb, open: true, onC: () => this.openLesson(L.n) };
     });
+    const lessonsLater = LESSONS_LATER.map(L => ({ t: zh ? L.tz : L.t, note: zh ? L.noteZh : L.note }));
+    // each lesson ends by handing over a control that already ships
+    const CTA = {
+      build:     { lbl: s.lesson.ctaBuild,     go: () => this.go(st.me ? 'me' : 'build') },
+      connect:   { lbl: s.lesson.ctaConnect,   go: () => { if (st.me) { this.setState({ connect: true, linkFrom: null, meSel: null }); this.go('me'); } else this.go('build'); } },
+      attention: { lbl: s.lesson.ctaAttention, go: () => { if (st.me) this.go('me'); else { this.setState({ buildStep: 0 }); this.go('build'); } } },
+      export:    { lbl: s.lesson.ctaExport,    go: () => this.go(st.me ? 'me' : 'build') }
+    };
+    const lessonCta = CTA[LIB.cta] || CTA.build;
+    const curLessonMeta = LESSONS.find(L => L.n === st.lessonId) || LESSONS[0];
+    const lessonIdx = LESSONS.findIndex(L => L.n === st.lessonId);
+    const nextLesson = LESSONS[lessonIdx + 1] || null;
     const ps = this.sims[pk];
     const selN = (st.sel && ps) ? ps.nodes.find(n => n.id === st.sel) : null;
     const pgById = {}; if (ps) ps.nodes.forEach(n => { pgById[n.id] = n; });
@@ -544,7 +604,9 @@ class App extends Component {
 
     // ---- imported curriculum: 13 paths / 61 modules ----
     const courseCards = COURSES.map(c => ({
-      slug: c.slug, icon: c.icon, title: c.title, desc: c.desc,
+      slug: c.slug, icon: c.icon,
+      title: (zh && c.titleZh) ? c.titleZh : c.title,
+      desc: (zh && c.descZh) ? c.descZh : c.desc,
       type: c.type === 'lab' ? s.courses.typeLab : s.courses.typePath,
       isLab: c.type === 'lab',
       meta: s.courses.modules(c.articles.length),
@@ -558,17 +620,22 @@ class App extends Component {
       coKicker: s.courses.kicker, coH2: s.courses.h2, coP: s.courses.p,
       coBack: s.courses.back, coOpen: s.courses.open, coDoneH: s.courses.done, coDoneP: s.courses.doneP,
       coOwnH: s.courses.ownSchool, coOwnP: s.courses.ownSchoolP,
-      cName: curCourse ? curCourse.title : '', cDesc: curCourse ? curCourse.desc : '', cIcon: curCourse ? curCourse.icon : '',
+      cName: curCourse ? ((zh && curCourse.titleZh) ? curCourse.titleZh : curCourse.title) : '',
+      cDesc: curCourse ? ((zh && curCourse.descZh) ? curCourse.descZh : curCourse.desc) : '',
+      cIcon: curCourse ? curCourse.icon : '',
       cType: curCourse ? (curCourse.type === 'lab' ? s.courses.typeLab : s.courses.typePath) : '',
       cModules: curCourse ? curCourse.articles.map((a, i) => ({
-        n: String(i + 1).padStart(2, '0'), t: a.title, d: a.desc,
+        n: String(i + 1).padStart(2, '0'),
+        t: (zh && a.titleZh) ? a.titleZh : a.title,
+        d: (zh && a.descZh) ? a.descZh : a.desc,
         onC: () => this.go('module', curCourse.slug, a.slug)
       })) : [],
       cCount: curCourse ? s.courses.modules(curCourse.articles.length) : '',
-      mTitle: curArt ? curArt.title : '', mDesc: curArt ? curArt.desc : '',
+      mTitle: curArt ? ((zh && curArt.titleZh) ? curArt.titleZh : curArt.title) : '',
+      mDesc: curArt ? ((zh && curArt.descZh) ? curArt.descZh : curArt.desc) : '',
       mNum: curCourse && curArt ? s.courses.mod(curArtIdx + 1, curCourse.articles.length) : '',
       mHtml: st.mdHtml, mLoading: st.mdLoading, mLoadingLbl: s.pg.loading,
-      mCourseName: curCourse ? curCourse.title : '',
+      mCourseName: curCourse ? ((zh && curCourse.titleZh) ? curCourse.titleZh : curCourse.title) : '',
       mBackCourse: () => this.go('course', st.rA),
       mPrev: (curCourse && curArtIdx > 0) ? () => this.go('module', curCourse.slug, curCourse.articles[curArtIdx - 1].slug) : null,
       mNext: (curCourse && curArtIdx < curCourse.articles.length - 1) ? () => this.go('module', curCourse.slug, curCourse.articles[curArtIdx + 1].slug) : null,
@@ -584,7 +651,7 @@ class App extends Component {
       rCourse: r === 'course', rModule: r === 'module',
       ...courseVals,
       navTabs,
-      goHome: () => this.go('home'), goLearn: () => this.go('learn'), goLesson: () => this.go('lesson'), goPlay: () => this.go('play'), goBuild: () => this.go('build'), goBegin: () => this.go(st.me ? 'me' : 'build'), goCat: () => this.go('cat'),
+      goHome: () => this.go('home'), goLearn: () => this.go('learn'), goLesson: () => this.openLesson('01'), goPlay: () => this.go('play'), goBuild: () => this.go('build'), goBegin: () => this.go(st.me ? 'me' : 'build'),
       langBtn: s.langBtn, toggleLang: () => this.toggleLang(), s,
       heroNodes: hero.nodes, heroEdges: hero.edges,
       lsKicker: zh ? ls.kz : ls.k, lsTitle: zh ? ls.tz : ls.t, lsBody: zh ? ls.bz : ls.b, lsN: st.lessonStep + 1, lsDots,
@@ -595,13 +662,18 @@ class App extends Component {
       lesLegendOn: st.lessonStep >= 1, lesHint: st.lessonStep < 1,
       lesLegend: s.lesson.legend.map(g => ({ n: g[0], c: g[1] === 'you' ? '#f5f5f7' : T[g[1]].c })),
       q1Text: zh ? QUIZ[0].qz : QUIZ[0].q, q2Text: zh ? QUIZ[1].qz : QUIZ[1].q,
-      q1opts: qOpts(0, st.q1), q2opts: qOpts(1, st.q2),
-      q1fbOn: st.q1 != null, q2fbOn: st.q2 != null,
-      q1fb: st.q1 == null ? '' : (st.q1 === QUIZ[0].a ? (zh ? QUIZ[0].okZh : QUIZ[0].ok) : (zh ? QUIZ[0].noZh : QUIZ[0].no)),
-      q2fb: st.q2 == null ? '' : (st.q2 === QUIZ[1].a ? (zh ? QUIZ[1].okZh : QUIZ[1].ok) : (zh ? QUIZ[1].noZh : QUIZ[1].no)),
-      q1fbC: st.q1 === QUIZ[0].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
-      q2fbC: st.q2 === QUIZ[1].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
-      quizDone, lessons,
+      q1opts: qOpts(0, ans.q1), q2opts: qOpts(1, ans.q2),
+      q1fbOn: ans.q1 != null, q2fbOn: ans.q2 != null,
+      q1fb: ans.q1 == null ? '' : (ans.q1 === QUIZ[0].a ? (zh ? QUIZ[0].okZh : QUIZ[0].ok) : (zh ? QUIZ[0].noZh : QUIZ[0].no)),
+      q2fb: ans.q2 == null ? '' : (ans.q2 === QUIZ[1].a ? (zh ? QUIZ[1].okZh : QUIZ[1].ok) : (zh ? QUIZ[1].noZh : QUIZ[1].no)),
+      q1fbC: ans.q1 === QUIZ[0].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
+      q2fbC: ans.q2 === QUIZ[1].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
+      quizDone, lessons, lessonsLater,
+      lessonNo: st.lessonId, lessonTitle: zh ? curLessonMeta.tz : curLessonMeta.t,
+      lessonCtaLbl: lessonCta.lbl, lessonCtaGo: lessonCta.go,
+      nextLessonOn: !!nextLesson,
+      nextLessonLbl: nextLesson ? s.lesson.nextLesson((zh ? nextLesson.tz : nextLesson.t)) : '',
+      nextLessonGo: nextLesson ? () => this.openLesson(nextLesson.n) : null,
       pgNodes: pg.nodes, pgEdges: pg.edges, pgLegend, pgGroups, stepBtns,
       pgQuery: st.catQuery, pgOnQuery: (e) => this.setState({ catQuery: e.target.value }),
       pgCount: s.pg.count(pgTotal), pgSearchPh: s.pg.search, pgNoMatch: !pgGroups.length,
@@ -815,7 +887,7 @@ ${v.rLearn && html`
   <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">${s.learn.h2}</h2>
   <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:620px;text-wrap:pretty;">${s.learn.p}</p>
   <div style="display:flex;flex-direction:column;gap:12px;">
-   ${v.lessons.filter(L => L.open).map(L => html`
+   ${v.lessons.map(L => html`
     <div class="row-h" onClick=${L.onC} style="display:flex;align-items:center;gap:24px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:22px 26px;cursor:pointer;transition:all 0.25s;">
      <div style="font-size:15px;font-weight:600;color:rgba(255,255,255,0.35);font-variant-numeric:tabular-nums;min-width:30px;">${L.n}</div>
      <div style="flex:1;min-width:200px;">
@@ -852,10 +924,10 @@ ${v.rLearn && html`
    <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,255,255,0.32);">${s.learn.roadmap}</div>
    <p style="margin:12px 0 20px;font-size:14.5px;line-height:1.6;color:rgba(255,255,255,0.45);max-width:560px;">${s.learn.roadmapP}</p>
    <div style="display:flex;flex-wrap:wrap;gap:8px;">
-    ${v.lessons.filter(L => !L.open).map(L => html`
-     <div style="display:flex;align-items:baseline;gap:8px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:999px;padding:8px 15px;">
-      <span style="font-size:11.5px;font-weight:600;color:rgba(255,255,255,0.3);font-variant-numeric:tabular-nums;">${L.n}</span>
-      <span style="font-size:13.5px;color:rgba(255,255,255,0.5);">${L.t}</span>
+    ${v.lessonsLater.map(L => html`
+     <div style="display:flex;align-items:baseline;gap:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:999px;padding:8px 16px;">
+      <span style="font-size:13.5px;color:rgba(255,255,255,0.55);">${L.t}</span>
+      <span style="font-size:12px;color:rgba(255,255,255,0.3);">${L.note}</span>
      </div>`)}
    </div>
   </div>
@@ -944,7 +1016,11 @@ ${v.rLesson && html`
 <div style="min-height:100vh;padding:118px 28px 100px;">
  <div style="max-width:1240px;margin:0 auto;">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-   <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:6px 0;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;">${s.lesson.back}</button>
+   <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;">
+    <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:6px 0;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;">${s.lesson.back}</button>
+    <span style="font-size:13px;color:rgba(255,255,255,0.3);">·</span>
+    <span style="font-size:13.5px;font-weight:600;color:rgba(255,255,255,0.6);">${v.lessonNo} ${v.lessonTitle}</span>
+   </div>
    <div style="display:flex;align-items:center;gap:14px;">
     <div style="display:flex;gap:6px;">
      ${v.lsDots.map(d => html`<div style="width:7px;height:7px;border-radius:50%;background:${d.bg};transition:background 0.3s;"></div>`)}
@@ -991,11 +1067,12 @@ ${v.rLesson && html`
      </div>
      ${v.quizDone && html`
       <div style="background:linear-gradient(160deg, oklch(0.3 0.06 265 / 0.3), rgba(255,255,255,0.03));border:1px solid oklch(0.6 0.14 260 / 0.5);border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:12px;">
-       <div style="font-size:20px;font-weight:700;">${s.lesson.done}</div>
+       <div style="font-size:20px;font-weight:700;">${v.lessonNo} ${s.lesson.done}</div>
        <p style="margin:0;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.6);">${s.lesson.doneP}</p>
        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px;">
-        <button class="btn-white" onClick=${v.goBuild} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:13px 24px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.25s;">${s.lesson.doneBuild}</button>
-        <button class="btn-link" onClick=${v.goLearn} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:13px 4px;">${s.lesson.doneBack}</button>
+        <button class="btn-white" onClick=${v.lessonCtaGo} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:13px 24px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.25s;">${v.lessonCtaLbl}</button>
+        ${v.nextLessonOn && html`<button class="btn-link" onClick=${v.nextLessonGo} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:600;color:oklch(0.74 0.14 252);cursor:pointer;padding:13px 4px;">${v.nextLessonLbl}</button>`}
+        ${!v.nextLessonOn && html`<button class="btn-link" onClick=${v.goLearn} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:13px 4px;">${s.lesson.doneBack}</button>`}
        </div>
       </div>`}
      <div>

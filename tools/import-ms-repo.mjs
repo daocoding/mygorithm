@@ -39,6 +39,24 @@ const OFFICIAL_ORDER = ['cosmic-coffee', 'ecommerce', 'healthcare', 'finance', '
 // Courses ship alphabetically in learn.json, which buries the beginner's
 // on-ramp. Order them the way someone would actually take them: fundamentals,
 // then the domain paths, then the advanced labs.
+// Course-level 中文 — authored, not machine-translated (module-level zh is
+// lifted from each .zh.md's own frontmatter).
+const COURSE_ZH = {
+  'ontology-fundamentals':       { t: '本体基础', d: '从第一性原理到动手设计——理解并构建本体所需要的一切。' },
+  'cosmic-coffee-path':          { t: 'Fourth Coffee 咖啡连锁', d: '从零织出一家咖啡连锁的本体：顾客、订单、商品、门店、供应商与货运。' },
+  'ecommerce-path':              { t: '电商平台', d: '线上零售的完整模型：买家、商品、购物车、订单与评价。' },
+  'healthcare-path':             { t: '医疗系统', d: '患者照护建模：医护、预约、诊断与处方。' },
+  'finance-path':                { t: '银行与金融', d: '金融服务建模：客户、账户、交易、贷款与投资。' },
+  'manufacturing-path':          { t: '智能制造', d: '一条产线的本体：机器、传感器、工单、零件与质检。' },
+  'university-path':             { t: '大学系统', d: '一所高校的本体：学生、教授、课程、院系与选课。' },
+  'hr-system-path':              { t: '人力资源系统', d: '为 HR 平台建模：员工、部门、岗位、任职与绩效评估。' },
+  'supply-chain-disruption-path':{ t: '供应链中断与风险传导', d: '主动式风险管理：为供应商中断如何沿着零部件与产品线层层传导建模，并用本体驱动的数据智能体自动决策缓解措施。' },
+  'iq-lab-retail-supply-chain':  { t: 'IQ 实验室：零售供应链', d: '逐步织出一条完整的零售供应链本体——从核心商务实体，到履约、库存与促销。' },
+  'zava-grove-to-shelf':         { t: 'Zava 从果园到货架：语义冷链', d: '一步步织出 Zava 的全链条本体——从种植者与农场，经冷链物流，直到零售订单与可持续性。' },
+  'fibo-loans-lab':              { t: 'FIBO 贷款实验室', d: '从贷款三角出发，逐步加入抵押品、还款计划、贷后服务与风险分类。' },
+  'fibo-risk-lab':               { t: 'FIBO 风险管理实验室', d: '行业分类、地理层级、贷款分级与监管语境，构成完整的风险模型。' }
+};
+
 const COURSE_ORDER = [
   'ontology-fundamentals',
   'cosmic-coffee-path', 'ecommerce-path', 'healthcare-path', 'finance-path',
@@ -100,9 +118,24 @@ function parseRdf(xml, file) {
 const meta = (dir) => { try { return JSON.parse(readFileSync(join(dir, 'metadata.json'), 'utf8')); } catch { return {}; } };
 const rdfIn = (dir) => readdirSync(dir).filter(f => f.endsWith('.rdf')).map(f => join(dir, f))[0];
 
+// Translations (<name>.zh.md) are OUR work, not the upstream repo's — hold them
+// across the wipe so a re-import can never destroy them.
+const heldZh = new Map();
+const learnDir = join(SITE, 'learn');
+if (existsSync(learnDir)) {
+  for (const course of readdirSync(learnDir)) {
+    const cd = join(learnDir, course);
+    if (!statSync(cd).isDirectory()) continue;
+    for (const f of readdirSync(cd)) {
+      if (f.endsWith('.zh.md')) heldZh.set(course + '/' + f, readFileSync(join(cd, f)));
+    }
+  }
+}
+if (heldZh.size) console.log(`holding ${heldZh.size} translation files across re-import`);
+
 rmSync(join(SITE, 'gen'), { recursive: true, force: true });
 rmSync(join(SITE, 'catalogue'), { recursive: true, force: true });
-rmSync(join(SITE, 'learn'), { recursive: true, force: true });
+rmSync(learnDir, { recursive: true, force: true });
 mkdirSync(join(SITE, 'gen', 'onto'), { recursive: true });
 
 // ---------- official catalogue (grouping step dirs under base slugs) ----------
@@ -200,6 +233,20 @@ for (const c of learnIdx.courses) {
     const file = files.find(f => f.replace(/^\d+-/, '').replace(/\.md$/, '') === a.slug) || files[a.order - 1];
     if (!file) { console.log(`  !! ${c.slug}/${a.slug}: no file matched`); continue; }
     copyFileSync(join(srcDir, file), join(dstDir, file));
+    // restore our translation next to the English source, and lift its
+    // frontmatter title/description so the UI can label modules in 中文
+    const zhKey = c.slug + '/' + file.replace(/\.md$/, '.zh.md');
+    let titleZh = '', descZh = '', zhFile = '';
+    if (heldZh.has(zhKey)) {
+      const buf = heldZh.get(zhKey);
+      writeFileSync(join(dstDir, file.replace(/\.md$/, '.zh.md')), buf);
+      const zfm = buf.toString('utf8').match(/^---\n([\s\S]*?)\n---/);
+      if (zfm) {
+        titleZh = ((zfm[1].match(/^title:\s*(.+)$/m) || [, ''])[1] || '').replace(/^["']|["']$/g, '').trim();
+        descZh = ((zfm[1].match(/^description:\s*(.+)$/m) || [, ''])[1] || '').replace(/^["']|["']$/g, '').trim();
+      }
+      zhFile = 'learn/' + c.slug + '/' + file.replace(/\.md$/, '.zh.md');
+    }
     const fm = readFileSync(join(srcDir, file), 'utf8').match(/^---\n([\s\S]*?)\n---/);
     const embed = ((fm ? (fm[1].match(/^embed:\s*(.+)$/m) || [])[1] : '') || '').trim();
     // Resolve embed → {slug, step} at build time so the runtime never parses
@@ -219,9 +266,10 @@ for (const c of learnIdx.courses) {
         ref = null;
       }
     }
-    articles.push({ slug: a.slug, title: a.title, desc: a.description || '', file: 'learn/' + c.slug + '/' + file, embed, ref });
+    articles.push({ slug: a.slug, title: a.title, titleZh, desc: a.description || '', descZh, file: 'learn/' + c.slug + '/' + file, fileZh: zhFile, embed, ref });
   }
-  courses.push({ slug: c.slug, title: c.title, desc: c.description || '', type: c.type || 'path', icon: c.icon || '', articles });
+  const cz = COURSE_ZH[c.slug] || {};
+  courses.push({ slug: c.slug, title: c.title, titleZh: cz.t || '', desc: c.description || '', descZh: cz.d || '', type: c.type || 'path', icon: c.icon || '', articles });
   console.log(`  ${c.slug}: ${articles.length} modules`);
 }
 const orderedCourses = COURSE_ORDER.map(s => courses.find(c => c.slug === s)).filter(Boolean)

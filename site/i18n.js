@@ -55,10 +55,10 @@ export const STR = {
       msft: "Built on Ontology Playground, Microsoft's MIT-licensed open source. mygorithm is an independent project, unaffiliated with Microsoft or Halter."
     },
     learn: {
-      kicker: 'ONTOLOGY SCHOOL', h2: 'Six lessons to fluency.',
-      p: 'Short, interactive, jargon-free — ontology from first principles to a working schema of your own. Lesson 01 is live; the rest are on the way.',
+      kicker: 'ONTOLOGY SCHOOL', h2: 'Four lessons to fluency.',
+      p: 'Short, interactive, jargon-free — ontology from first principles to a map of your own. Each one ends by handing you a control you then actually use.',
       badgeNew: 'New', badgeDone: 'Completed', badgeSoon: 'Soon',
-      roadmap: 'Coming next', roadmapP: 'Five more lessons that turn ontology on you rather than on a business. In progress.'
+      roadmap: 'Not yet written', roadmapP: 'One lesson is deliberately held back — it teaches a review ritual, and that needs map versioning before it can be honest. "Design your personal schema" was folded into the guided build itself, where it belongs.'
     },
     cat: {
       kicker: 'CATALOGUE', h2: 'Study the classics.',
@@ -75,6 +75,9 @@ export const STR = {
       done: 'Lesson 01 complete.', doneP: 'You can now read a knowledge graph — including one of yourself. The next fluency is authorship.',
       doneBuild: 'Build your mygorithm', doneBack: 'Back to the School', back06: '← Back to step 06',
       backBtn: '← Back', next: 'Continue', takeQuiz: 'Take the quiz',
+      ctaBuild: 'Build your mygorithm', ctaConnect: 'Open Connect on your map',
+      ctaAttention: 'Set your attention shares', ctaExport: 'Export your model',
+      nextLesson: (t) => 'Next: ' + t + ' →',
       hint: 'Five things from one ordinary Tuesday. Drag them around.',
       legend: [['Person', 'you'], ['Role', 'role'], ['Habit', 'habit'], ['Value', 'value'], ['Goal', 'goal']]
     },
@@ -199,10 +202,10 @@ export const STR = {
       msft: '基于微软 MIT 开源项目 Ontology Playground 构建。mygorithm 是独立项目，与 Microsoft 及 Halter 无关。'
     },
     learn: {
-      kicker: '本体学堂', h2: '六节课，到通透。',
-      p: '简短、可交互、零行话——从第一性原理到一套属于你的工作模式。第 01 课已上线，其余在路上。',
+      kicker: '本体学堂', h2: '四节课，到通透。',
+      p: '简短、可交互、零行话——从第一性原理到一张属于你自己的地图。每一节课的结尾，都会把一个你真正会用到的功能交到你手里。',
       badgeNew: '新', badgeDone: '已完成', badgeSoon: '敬请期待',
-      roadmap: '即将上线', roadmapP: '另外五节课，把本体论用在你自己身上，而不是一门生意上。正在写。'
+      roadmap: '尚未写就', roadmapP: '有一节课被刻意押后——它讲的是复盘的仪式，而这需要先有地图版本功能，否则讲了也不诚实。「设计你的个人模式」则被并入了引导式织图本身，那才是它该在的地方。'
     },
     cat: {
       kicker: '典藏', h2: '研读经典。',
@@ -219,6 +222,9 @@ export const STR = {
       done: '第 01 课完成。', doneP: '你已经能读懂一张知识图谱了——包括一张关于你自己的。下一层能力，是亲手书写。',
       doneBuild: '织出你的 mygorithm', doneBack: '回到学堂', back06: '← 回到第 06 步',
       backBtn: '← 上一步', next: '继续', takeQuiz: '开始小测',
+      ctaBuild: '织出你的 mygorithm', ctaConnect: '在你的地图上打开「连接」',
+      ctaAttention: '设置你的注意力份额', ctaExport: '导出你的模型',
+      nextLesson: (t) => '下一课：' + t + ' →',
       hint: '一个平常周二里的五样东西。拖动它们看看。',
       legend: [['人', 'you'], ['角色', 'role'], ['习惯', 'habit'], ['价值观', 'value'], ['目标', 'goal']]
     },

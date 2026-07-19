@@ -3,15 +3,20 @@ export const COURSES = [
  {
   "slug": "ontology-fundamentals",
   "title": "Ontology Fundamentals",
+  "titleZh": "本体基础",
   "desc": "From first principles to hands-on design — everything you need to understand and build ontologies for Microsoft Fabric IQ.",
+  "descZh": "从第一性原理到动手设计——理解并构建本体所需要的一切。",
   "type": "path",
   "icon": "📚",
   "articles": [
    {
     "slug": "what-is-an-ontology",
     "title": "What is an Ontology?",
+    "titleZh": "什么是本体？",
     "desc": "A beginner-friendly introduction to ontologies — what they are, why they matter, and how they help us model the real world as connected data.",
+    "descZh": "面向初学者的本体入门——本体是什么、为什么重要，以及它如何帮我们把真实世界建模成互相连接的数据。",
     "file": "learn/ontology-fundamentals/01-what-is-an-ontology.md",
+    "fileZh": "learn/ontology-fundamentals/01-what-is-an-ontology.zh.md",
     "embed": "official/cosmic-coffee",
     "ref": {
      "slug": "cosmic-coffee",
@@ -21,8 +26,11 @@ export const COURSES = [
    {
     "slug": "understanding-rdf-and-owl",
     "title": "Understanding RDF and OWL",
+    "titleZh": "理解 RDF 与 OWL",
     "desc": "Learn how ontologies are represented in RDF/OWL — the standard language for describing classes, properties, and relationships on the semantic web.",
+    "descZh": "了解本体如何用 RDF/OWL 表示——这是语义网上描述类、属性和关系的标准语言。",
     "file": "learn/ontology-fundamentals/02-understanding-rdf-and-owl.md",
+    "fileZh": "learn/ontology-fundamentals/02-understanding-rdf-and-owl.zh.md",
     "embed": "official/ecommerce",
     "ref": {
      "slug": "ecommerce",
@@ -32,8 +40,11 @@ export const COURSES = [
    {
     "slug": "fabric-iq-ontology-concepts",
     "title": "Microsoft Fabric IQ Ontology Concepts",
+    "titleZh": "Microsoft Fabric IQ 的本体概念",
     "desc": "How Microsoft Fabric uses ontologies to power natural-language queries over structured data — entity types, identifier properties, relationships, and cardinality.",
+    "descZh": "Microsoft Fabric 如何用本体驱动对结构化数据的自然语言查询——实体类型、标识符属性、关系与基数。",
     "file": "learn/ontology-fundamentals/03-fabric-iq-ontology-concepts.md",
+    "fileZh": "learn/ontology-fundamentals/03-fabric-iq-ontology-concepts.zh.md",
     "embed": "official/ecommerce",
     "ref": {
      "slug": "ecommerce",
@@ -43,8 +54,11 @@ export const COURSES = [
    {
     "slug": "building-your-first-ontology",
     "title": "Building Your First Ontology",
+    "titleZh": "构建你的第一个本体",
     "desc": "A step-by-step tutorial to create an ontology from scratch using the visual designer — add entities, define properties, connect with relationships, and export to RDF.",
+    "descZh": "一步步用可视化设计器从零创建一个本体——添加实体、定义属性、用关系连接起来，最后导出为 RDF。",
     "file": "learn/ontology-fundamentals/04-building-your-first-ontology.md",
+    "fileZh": "learn/ontology-fundamentals/04-building-your-first-ontology.zh.md",
     "embed": "official/cosmic-coffee",
     "ref": {
      "slug": "cosmic-coffee",
@@ -54,8 +68,11 @@ export const COURSES = [
    {
     "slug": "ontology-design-patterns",
     "title": "Ontology Design Patterns",
+    "titleZh": "本体设计模式",
     "desc": "Practical naming conventions, modelling patterns, and common anti-patterns to avoid when designing ontologies for data platforms.",
+    "descZh": "为数据平台设计本体时实用的命名约定、建模模式，以及那些应该避开的常见反模式。",
     "file": "learn/ontology-fundamentals/05-ontology-design-patterns.md",
+    "fileZh": "learn/ontology-fundamentals/05-ontology-design-patterns.zh.md",
     "embed": "official/healthcare",
     "ref": {
      "slug": "healthcare",
@@ -65,8 +82,11 @@ export const COURSES = [
    {
     "slug": "contributing-to-the-catalogue",
     "title": "Contributing to the Catalogue",
+    "titleZh": "向目录贡献本体",
     "desc": "How to share your ontology with the community — fork, add your RDF and metadata, submit a PR, and see it published in the catalogue.",
+    "descZh": "如何把你的本体分享给社区——fork 仓库、加上 RDF 和元数据、提交 PR，然后看着它出现在目录里。",
     "file": "learn/ontology-fundamentals/06-contributing-to-the-catalogue.md",
+    "fileZh": "learn/ontology-fundamentals/06-contributing-to-the-catalogue.zh.md",
     "embed": "official/university",
     "ref": {
      "slug": "university",
@@ -78,23 +98,31 @@ export const COURSES = [
  {
   "slug": "cosmic-coffee-path",
   "title": "Fourth Coffee",
+  "titleZh": "Fourth Coffee 咖啡连锁",
   "desc": "Build a coffee shop chain ontology from scratch — customers, orders, products, stores, suppliers, and shipments.",
+  "descZh": "从零织出一家咖啡连锁的本体：顾客、订单、商品、门店、供应商与货运。",
   "type": "path",
   "icon": "☕",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet Fourth Coffee — a modern coffee chain that needs an ontology to unify data across stores, suppliers, and orders.",
+    "descZh": "认识 Fourth Coffee——一家现代咖啡连锁，需要一套本体把门店、供应商和订单的数据打通。",
     "file": "learn/cosmic-coffee-path/01-scenario-overview.md",
+    "fileZh": "learn/cosmic-coffee-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "core-orders",
     "title": "Core Orders",
+    "titleZh": "核心订单",
     "desc": "Define Customer, Order, and Product — the foundational entities of the coffee business — and connect them with relationships.",
+    "descZh": "定义 Customer、Order 和 Product——咖啡生意最基础的三个实体——再用关系把它们连起来。",
     "file": "learn/cosmic-coffee-path/02-core-orders.md",
+    "fileZh": "learn/cosmic-coffee-path/02-core-orders.zh.md",
     "embed": "official/cosmic-coffee-step-1",
     "ref": {
      "slug": "cosmic-coffee",
@@ -104,8 +132,11 @@ export const COURSES = [
    {
     "slug": "adding-stores",
     "title": "Adding Stores",
+    "titleZh": "加入门店",
     "desc": "Introduce Store locations into the ontology and connect orders to their processing stores.",
+    "descZh": "把 Store 门店引入本体，并把每一笔订单连到处理它的那家门店。",
     "file": "learn/cosmic-coffee-path/03-adding-stores.md",
+    "fileZh": "learn/cosmic-coffee-path/03-adding-stores.zh.md",
     "embed": "official/cosmic-coffee-step-2",
     "ref": {
      "slug": "cosmic-coffee",
@@ -115,8 +146,11 @@ export const COURSES = [
    {
     "slug": "complete-supply-chain",
     "title": "Complete Supply Chain",
+    "titleZh": "完整供应链",
     "desc": "Add Supplier and Shipment to complete the Fourth Coffee ontology — connecting sourcing, logistics, and retail.",
+    "descZh": "加入 Supplier 和 Shipment，补完 Fourth Coffee 本体——把采购、物流与零售连成一体。",
     "file": "learn/cosmic-coffee-path/04-complete-supply-chain.md",
+    "fileZh": "learn/cosmic-coffee-path/04-complete-supply-chain.zh.md",
     "embed": "official/cosmic-coffee-step-3",
     "ref": {
      "slug": "cosmic-coffee",
@@ -128,23 +162,31 @@ export const COURSES = [
  {
   "slug": "ecommerce-path",
   "title": "E-Commerce Platform",
+  "titleZh": "电商平台",
   "desc": "Model an online marketplace — buyers, products, shopping carts, orders, and customer reviews.",
+  "descZh": "线上零售的完整模型：买家、商品、购物车、订单与评价。",
   "type": "path",
   "icon": "🛒",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the E-Commerce Platform — a marketplace that needs an ontology to connect buyers, products, carts, orders, and reviews.",
+    "descZh": "认识这套电商平台——一个需要用本体把买家、商品、购物车、订单和评价连起来的市场。",
     "file": "learn/ecommerce-path/01-scenario-overview.md",
+    "fileZh": "learn/ecommerce-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "core-marketplace",
     "title": "Core Marketplace",
+    "titleZh": "核心市场",
     "desc": "Define Buyer, Product, and Order — the foundational entities that power any e-commerce platform.",
+    "descZh": "定义 Buyer、Product 和 Order——支撑任何一个电商平台的三个基础实体。",
     "file": "learn/ecommerce-path/02-core-marketplace.md",
+    "fileZh": "learn/ecommerce-path/02-core-marketplace.zh.md",
     "embed": "official/ecommerce-step-1",
     "ref": {
      "slug": "ecommerce",
@@ -154,8 +196,11 @@ export const COURSES = [
    {
     "slug": "shopping-carts",
     "title": "Shopping Carts",
+    "titleZh": "购物车",
     "desc": "Add Shopping-Cart to model active shopping sessions and introduce the one-to-one relationship pattern.",
+    "descZh": "加入 Shopping-Cart 来刻画活跃的购物会话，并引入一对一关系这个模式。",
     "file": "learn/ecommerce-path/03-shopping-carts.md",
+    "fileZh": "learn/ecommerce-path/03-shopping-carts.zh.md",
     "embed": "official/ecommerce-step-2",
     "ref": {
      "slug": "ecommerce",
@@ -165,8 +210,11 @@ export const COURSES = [
    {
     "slug": "complete-platform",
     "title": "Complete Platform",
+    "titleZh": "完整平台",
     "desc": "Add Review to close the buyer feedback loop and complete the e-commerce ontology.",
+    "descZh": "加入 Review，合上买家反馈闭环，补完这套电商本体。",
     "file": "learn/ecommerce-path/04-complete-platform.md",
+    "fileZh": "learn/ecommerce-path/04-complete-platform.zh.md",
     "embed": "official/ecommerce-step-3",
     "ref": {
      "slug": "ecommerce",
@@ -178,23 +226,31 @@ export const COURSES = [
  {
   "slug": "healthcare-path",
   "title": "Healthcare System",
+  "titleZh": "医疗系统",
   "desc": "Model a patient care system — patients, providers, appointments, diagnoses, and prescriptions.",
+  "descZh": "患者照护建模：医护、预约、诊断与处方。",
   "type": "path",
   "icon": "🏥",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the Healthcare System — a patient care platform that needs an ontology to connect patients, providers, diagnoses, and treatments.",
+    "descZh": "认识这套医疗管理系统——一个需要用本体把患者、医务人员、诊断与治疗连起来的诊疗平台。",
     "file": "learn/healthcare-path/01-scenario-overview.md",
+    "fileZh": "learn/healthcare-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "care-delivery",
     "title": "Care Delivery",
+    "titleZh": "诊疗交付",
     "desc": "Define Patient, Provider, and Appointment — the core entities that power healthcare scheduling and care delivery.",
+    "descZh": "定义 Patient、Provider 与 Appointment——支撑医疗排期与诊疗交付的三个核心实体。",
     "file": "learn/healthcare-path/02-care-delivery.md",
+    "fileZh": "learn/healthcare-path/02-care-delivery.zh.md",
     "embed": "official/healthcare-step-1",
     "ref": {
      "slug": "healthcare",
@@ -204,8 +260,11 @@ export const COURSES = [
    {
     "slug": "diagnoses",
     "title": "Diagnoses",
+    "titleZh": "诊断",
     "desc": "Add Diagnosis to track medical conditions — connecting patients to their clinical findings and providers to their assessments.",
+    "descZh": "加入 Diagnosis 来记录病情——把患者连到自己的临床发现，把医务人员连到他们做出的判断。",
     "file": "learn/healthcare-path/03-diagnoses.md",
+    "fileZh": "learn/healthcare-path/03-diagnoses.zh.md",
     "embed": "official/healthcare-step-2",
     "ref": {
      "slug": "healthcare",
@@ -215,8 +274,11 @@ export const COURSES = [
    {
     "slug": "complete-care",
     "title": "Complete Care Model",
+    "titleZh": "完整的诊疗模型",
     "desc": "Add Prescription to complete the healthcare ontology — connecting diagnoses to treatments and closing the care cycle.",
+    "descZh": "加入 Prescription，补完这套医疗本体——把诊断连到治疗，闭合整个诊疗周期。",
     "file": "learn/healthcare-path/04-complete-care.md",
+    "fileZh": "learn/healthcare-path/04-complete-care.zh.md",
     "embed": "official/healthcare-step-3",
     "ref": {
      "slug": "healthcare",
@@ -228,23 +290,31 @@ export const COURSES = [
  {
   "slug": "finance-path",
   "title": "Banking & Finance",
+  "titleZh": "银行与金融",
   "desc": "Model a financial services domain — customers, accounts, transactions, loans, and investment portfolios.",
+  "descZh": "金融服务建模：客户、账户、交易、贷款与投资。",
   "type": "path",
   "icon": "🏦",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the Banking & Finance scenario — why financial services need ontologies for customer, account, and product relationships.",
+    "descZh": "认识这个银行与金融场景——金融服务为什么需要本体，来理清客户、账户与产品之间的关系。",
     "file": "learn/finance-path/01-scenario-overview.md",
+    "fileZh": "learn/finance-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "customer-accounts",
     "title": "Customer & Accounts",
+    "titleZh": "客户与账户",
     "desc": "Define Customer and Account — the banking foundation — with ownership relationships and financial properties.",
+    "descZh": "定义 Customer 与 Account——银行业务的地基，连同持有关系与金融属性。",
     "file": "learn/finance-path/02-customer-accounts.md",
+    "fileZh": "learn/finance-path/02-customer-accounts.zh.md",
     "embed": "official/finance-step-1",
     "ref": {
      "slug": "finance",
@@ -254,8 +324,11 @@ export const COURSES = [
    {
     "slug": "transactions",
     "title": "Transactions",
+    "titleZh": "交易",
     "desc": "Add Transaction records to track every debit, credit, and transfer on an account.",
+    "descZh": "加入 Transaction 记录，追踪账户上每一笔借记、贷记与转账。",
     "file": "learn/finance-path/03-transactions.md",
+    "fileZh": "learn/finance-path/03-transactions.zh.md",
     "embed": "official/finance-step-2",
     "ref": {
      "slug": "finance",
@@ -265,8 +338,11 @@ export const COURSES = [
    {
     "slug": "complete-banking",
     "title": "Complete Banking Model",
+    "titleZh": "完整的银行模型",
     "desc": "Add Loan and Investment to complete the banking ontology — connecting credit products and portfolio holdings.",
+    "descZh": "加入 Loan 与 Investment，补完这套银行本体——把信贷产品与投资持仓接进来。",
     "file": "learn/finance-path/04-complete-banking.md",
+    "fileZh": "learn/finance-path/04-complete-banking.zh.md",
     "embed": "official/finance-step-3",
     "ref": {
      "slug": "finance",
@@ -278,23 +354,31 @@ export const COURSES = [
  {
   "slug": "manufacturing-path",
   "title": "Smart Manufacturing",
+  "titleZh": "智能制造",
   "desc": "Model an IoT-enabled factory — machines, sensors, work orders, parts, and quality checks.",
+  "descZh": "一条产线的本体：机器、传感器、工单、零件与质检。",
   "type": "path",
   "icon": "🏭",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the Smart Manufacturing system — an IoT-enabled factory that needs an ontology to connect machines, sensors, production, and quality control.",
+    "descZh": "认识智能制造系统——一座物联网工厂，需要用本体把机器、传感器、生产和质量管控连接起来。",
     "file": "learn/manufacturing-path/01-scenario-overview.md",
+    "fileZh": "learn/manufacturing-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "factory-floor",
     "title": "Factory Floor",
+    "titleZh": "车间现场",
     "desc": "Define Machine and Sensor — the IoT foundation that monitors factory equipment in real time.",
+    "descZh": "定义 Machine 和 Sensor——实时监测工厂设备的物联网基础。",
     "file": "learn/manufacturing-path/02-factory-floor.md",
+    "fileZh": "learn/manufacturing-path/02-factory-floor.zh.md",
     "embed": "official/manufacturing-step-1",
     "ref": {
      "slug": "manufacturing",
@@ -304,8 +388,11 @@ export const COURSES = [
    {
     "slug": "production",
     "title": "Production Tracking",
+    "titleZh": "生产追踪",
     "desc": "Add Work-Order and Part to track what's being produced — connecting machines to their manufacturing output.",
+    "descZh": "加入 Work-Order 和 Part，追踪正在生产什么——把机器和它的产出连接起来。",
     "file": "learn/manufacturing-path/03-production.md",
+    "fileZh": "learn/manufacturing-path/03-production.zh.md",
     "embed": "official/manufacturing-step-2",
     "ref": {
      "slug": "manufacturing",
@@ -315,8 +402,11 @@ export const COURSES = [
    {
     "slug": "complete-factory",
     "title": "Complete Factory Model",
+    "titleZh": "完整的工厂模型",
     "desc": "Add Quality-Check to complete the manufacturing ontology — closing the loop from production to inspection.",
+    "descZh": "加入 Quality-Check，让制造本体完整起来——合上从生产到检验的闭环。",
     "file": "learn/manufacturing-path/04-complete-factory.md",
+    "fileZh": "learn/manufacturing-path/04-complete-factory.zh.md",
     "embed": "official/manufacturing-step-3",
     "ref": {
      "slug": "manufacturing",
@@ -328,23 +418,31 @@ export const COURSES = [
  {
   "slug": "university-path",
   "title": "University System",
+  "titleZh": "大学系统",
   "desc": "Model an academic institution — students, courses, enrollments, professors, and departments.",
+  "descZh": "一所高校的本体：学生、教授、课程、院系与选课。",
   "type": "path",
   "icon": "🎓",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the University System — an academic institution that needs an ontology to connect students, courses, faculty, and departments.",
+    "descZh": "认识大学系统——一所高校需要用本体把学生、课程、教师和院系连接起来。",
     "file": "learn/university-path/01-scenario-overview.md",
+    "fileZh": "learn/university-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "academic-core",
     "title": "Academic Core",
+    "titleZh": "教务核心",
     "desc": "Define Student, Course, and Enrollment — the junction entity pattern that powers academic record-keeping.",
+    "descZh": "定义 Student、Course 和 Enrollment——支撑学籍记录的关联实体模式。",
     "file": "learn/university-path/02-academic-core.md",
+    "fileZh": "learn/university-path/02-academic-core.zh.md",
     "embed": "official/university-step-1",
     "ref": {
      "slug": "university",
@@ -354,8 +452,11 @@ export const COURSES = [
    {
     "slug": "faculty",
     "title": "Faculty",
+    "titleZh": "师资",
     "desc": "Add Professor to track who teaches what — connecting faculty to courses and students through teaching assignments.",
+    "descZh": "加入 Professor，追踪谁教什么——通过授课安排把教师、课程和学生连起来。",
     "file": "learn/university-path/03-faculty.md",
+    "fileZh": "learn/university-path/03-faculty.zh.md",
     "embed": "official/university-step-2",
     "ref": {
      "slug": "university",
@@ -365,8 +466,11 @@ export const COURSES = [
    {
     "slug": "complete-university",
     "title": "Complete University Model",
+    "titleZh": "完整的大学模型",
     "desc": "Add Department to complete the university ontology — organizing faculty, courses, and students into academic programs.",
+    "descZh": "加入 Department，让大学本体完整起来——把教师、课程和学生组织进各个专业项目。",
     "file": "learn/university-path/04-complete-university.md",
+    "fileZh": "learn/university-path/04-complete-university.zh.md",
     "embed": "official/university-step-3",
     "ref": {
      "slug": "university",
@@ -378,39 +482,53 @@ export const COURSES = [
  {
   "slug": "hr-system-path",
   "title": "HR System",
+  "titleZh": "人力资源系统",
   "desc": "Model an HR platform with employees, departments, positions, assignments, and performance reviews.",
+  "descZh": "为 HR 平台建模：员工、部门、岗位、任职与绩效评估。",
   "type": "path",
   "icon": "👥",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the HR System scenario and the cross-functional questions your ontology must answer.",
+    "descZh": "认识人力资源系统场景，以及你的本体必须回答的那些跨职能问题。",
     "file": "learn/hr-system-path/01-scenario-overview.md",
+    "fileZh": "learn/hr-system-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "organization-core",
     "title": "Organization Core",
+    "titleZh": "组织核心",
     "desc": "Define Employee, Department, and Position to model core organizational structure.",
+    "descZh": "定义 Employee、Department 和 Position，为组织结构搭出核心骨架。",
     "file": "learn/hr-system-path/02-organization-core.md",
+    "fileZh": "learn/hr-system-path/02-organization-core.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "assignments",
     "title": "Assignments",
+    "titleZh": "任职记录",
     "desc": "Add Assignment as a junction entity to model staffing history across employees, departments, and positions.",
+    "descZh": "引入 Assignment 作为关联实体，把员工、部门、岗位之间的任职历史建成模型。",
     "file": "learn/hr-system-path/03-assignments.md",
+    "fileZh": "learn/hr-system-path/03-assignments.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "complete-model",
     "title": "Complete HR Model",
+    "titleZh": "完整的人力资源模型",
     "desc": "Add PerformanceReview and apply the full HR ontology to real workforce analytics questions.",
+    "descZh": "加入 PerformanceReview，把完整的人力资源本体用到真实的人力分析问题上。",
     "file": "learn/hr-system-path/04-complete-model.md",
+    "fileZh": "learn/hr-system-path/04-complete-model.zh.md",
     "embed": "community/ravi-chandu/hr-system",
     "ref": {
      "slug": "c-hr-system",
@@ -422,39 +540,53 @@ export const COURSES = [
  {
   "slug": "supply-chain-disruption-path",
   "title": "Supply Chain Disruption & Risk Propagation",
+  "titleZh": "供应链中断与风险传导",
   "desc": "Master proactive risk management — model how supplier disruptions cascade through components and product lines, and automate mitigation decisions with ontology-driven data agents.",
+  "descZh": "主动式风险管理：为供应商中断如何沿着零部件与产品线层层传导建模，并用本体驱动的数据智能体自动决策缓解措施。",
   "type": "path",
   "icon": "📦",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Understand the real-world challenge of supply chain resilience — when a single supplier disruption cascades into millions in lost revenue.",
+    "descZh": "看清供应链韧性的真实难题——一家供应商出事，如何一路蔓延成数百万美元的收入损失。",
     "file": "learn/supply-chain-disruption-path/01-scenario-overview.md",
+    "fileZh": "learn/supply-chain-disruption-path/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "core-entities",
     "title": "Core Entities & Properties",
+    "titleZh": "核心实体与属性",
     "desc": "Learn the 7 entity types and 40 properties that model supply chain disruptions, from suppliers and components to risk assessments and mitigation actions.",
+    "descZh": "了解建模供应链中断所需的 7 个实体类型和 40 个属性，从供应商、零部件一直到风险评估和缓解动作。",
     "file": "learn/supply-chain-disruption-path/02-core-entities.md",
+    "fileZh": "learn/supply-chain-disruption-path/02-core-entities.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "risk-propagation-model",
     "title": "Risk Propagation Model",
+    "titleZh": "风险传播模型",
     "desc": "Understand how disruptions cascade — the 7 relationships that model supplier impact → component risk → product exposure → mitigation action.",
+    "descZh": "看懂中断如何级联——用 7 条关系刻画供应商受影响 → 零部件风险 → 产品敞口 → 缓解动作的完整链条。",
     "file": "learn/supply-chain-disruption-path/03-risk-propagation-model.md",
+    "fileZh": "learn/supply-chain-disruption-path/03-risk-propagation-model.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "mitigation-execution",
     "title": "Mitigation Execution & Automation",
+    "titleZh": "缓解执行与自动化",
     "desc": "Transform your ontology into operational action — how to use it with Fabric IQ agents, real-time dashboards, and automation to reduce disruption impact from days to minutes.",
+    "descZh": "把本体变成可执行的行动——如何配合 Fabric IQ 智能体、实时看板和自动化，把中断影响从以天计压缩到以分钟计。",
     "file": "learn/supply-chain-disruption-path/04-mitigation-execution.md",
+    "fileZh": "learn/supply-chain-disruption-path/04-mitigation-execution.zh.md",
     "embed": "",
     "ref": null
    }
@@ -463,23 +595,31 @@ export const COURSES = [
  {
   "slug": "iq-lab-retail-supply-chain",
   "title": "IQ Lab: Retail Supply Chain",
+  "titleZh": "IQ 实验室：零售供应链",
   "desc": "Build a complete retail supply chain ontology step by step — from core commerce entities to fulfillment, inventory, and promotions.",
+  "descZh": "逐步织出一条完整的零售供应链本体——从核心商务实体，到履约、库存与促销。",
   "type": "lab",
   "icon": "🔬",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Meet the retail supply chain scenario — why ontologies matter for multi-system retail data, and what we'll build in this lab.",
+    "descZh": "认识零售供应链场景 —— 为什么跨系统的零售数据需要本体，以及本实验将要构建什么。",
     "file": "learn/iq-lab-retail-supply-chain/01-scenario-overview.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "core-commerce",
     "title": "Core Commerce",
+    "titleZh": "核心商务",
     "desc": "Define Customer, Order, and Product — the three foundational entities of any retail ontology — and connect them with relationships.",
+    "descZh": "定义 Customer、Order 和 Product —— 任何零售本体的三个基础实体 —— 并用关系把它们连起来。",
     "file": "learn/iq-lab-retail-supply-chain/02-core-commerce.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/02-core-commerce.zh.md",
     "embed": "official/iq-lab-retail-step-1",
     "ref": {
      "slug": "iq-lab-retail",
@@ -489,8 +629,11 @@ export const COURSES = [
    {
     "slug": "order-details-and-categories",
     "title": "Order Details & Categories",
+    "titleZh": "订单明细与品类",
     "desc": "Add OrderLine as a linking entity between Order and Product, and introduce ProductCategory for grouping.",
+    "descZh": "引入 OrderLine 作为 Order 与 Product 之间的关联实体，并用 ProductCategory 对产品分组。",
     "file": "learn/iq-lab-retail-supply-chain/03-order-details-and-categories.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/03-order-details-and-categories.zh.md",
     "embed": "official/iq-lab-retail-step-2",
     "ref": {
      "slug": "iq-lab-retail",
@@ -500,8 +643,11 @@ export const COURSES = [
    {
     "slug": "geography",
     "title": "Geography",
+    "titleZh": "地理",
     "desc": "Model Region and Store to add geographic structure — where orders are fulfilled and where stores are located.",
+    "descZh": "建模 Region 与 Store，加入地理结构 —— 订单在哪里履约，门店又位于何处。",
     "file": "learn/iq-lab-retail-supply-chain/04-geography.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/04-geography.zh.md",
     "embed": "official/iq-lab-retail-step-3",
     "ref": {
      "slug": "iq-lab-retail",
@@ -511,8 +657,11 @@ export const COURSES = [
    {
     "slug": "fulfillment-and-logistics",
     "title": "Fulfillment & Logistics",
+    "titleZh": "履约与物流",
     "desc": "Add Shipment, Carrier, and Warehouse to model the delivery pipeline — how orders move from warehouse to customer.",
+    "descZh": "加入 Shipment、Carrier 和 Warehouse，建模配送链路 —— 订单如何从仓库送到客户手中。",
     "file": "learn/iq-lab-retail-supply-chain/05-fulfillment-and-logistics.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/05-fulfillment-and-logistics.zh.md",
     "embed": "official/iq-lab-retail-step-4",
     "ref": {
      "slug": "iq-lab-retail",
@@ -522,8 +671,11 @@ export const COURSES = [
    {
     "slug": "inventory-and-demand",
     "title": "Inventory & Demand",
+    "titleZh": "库存与需求",
     "desc": "Add Inventory, Forecast, and DemandSignal to track stock levels and predict future demand across warehouses and regions.",
+    "descZh": "加入 Inventory、Forecast 和 DemandSignal，跟踪各仓库、各区域的库存水位并预测未来需求。",
     "file": "learn/iq-lab-retail-supply-chain/06-inventory-and-demand.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/06-inventory-and-demand.zh.md",
     "embed": "official/iq-lab-retail-step-5",
     "ref": {
      "slug": "iq-lab-retail",
@@ -533,8 +685,11 @@ export const COURSES = [
    {
     "slug": "complete-model",
     "title": "Complete Model",
+    "titleZh": "完整模型",
     "desc": "Add Promotion and Return to finish the full 15-entity retail supply chain ontology — then explore the complete graph.",
+    "descZh": "加入 Promotion 和 Return，补完这个 15 实体的零售供应链本体 —— 然后探索完整的图。",
     "file": "learn/iq-lab-retail-supply-chain/07-complete-model.md",
+    "fileZh": "learn/iq-lab-retail-supply-chain/07-complete-model.zh.md",
     "embed": "official/iq-lab-retail-step-6",
     "ref": {
      "slug": "iq-lab-retail",
@@ -546,23 +701,31 @@ export const COURSES = [
  {
   "slug": "zava-grove-to-shelf",
   "title": "Zava Grove-to-Shelf: Semantic Cold Chain",
+  "titleZh": "Zava 从果园到货架：语义冷链",
   "desc": "Build the Zava grove-to-shelf ontology step by step — from grower and farm through cold-chain logistics to retail orders and sustainability.",
+  "descZh": "一步步织出 Zava 的全链条本体——从种植者与农场，经冷链物流，直到零售订单与可持续性。",
   "type": "lab",
   "icon": "🌾",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景总览",
     "desc": "Meet Zava — a premium fresh-fruit producer that needs one semantic layer across farms, cold-chain logistics, retail and sustainability.",
+    "descZh": "认识 Zava —— 一家高端生鲜果蔬生产商，需要一层横跨农场、冷链物流、零售与可持续发展的统一语义层。",
     "file": "learn/zava-grove-to-shelf/01-scenario-overview.md",
+    "fileZh": "learn/zava-grove-to-shelf/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "orchard-foundation",
     "title": "Orchard Foundation",
+    "titleZh": "果园基础",
     "desc": "Define Grower, Farm, Plot and FruitVariety — the four entities that capture Zava's multi-origin sourcing model.",
+    "descZh": "定义 Grower、Farm、Plot 和 FruitVariety —— 用四个实体刻画 Zava 的多产地采购模式。",
     "file": "learn/zava-grove-to-shelf/02-orchard-foundation.md",
+    "fileZh": "learn/zava-grove-to-shelf/02-orchard-foundation.zh.md",
     "embed": "official/zava-grove-to-shelf-step-1",
     "ref": {
      "slug": "zava-grove-to-shelf",
@@ -572,8 +735,11 @@ export const COURSES = [
    {
     "slug": "harvest-and-quality",
     "title": "Harvest & Quality",
+    "titleZh": "采收与质检",
     "desc": "Add HarvestLot and QualityCheck to capture every traceable harvest event and Zava's four-stage quality regime.",
+    "descZh": "加入 HarvestLot 和 QualityCheck，记录每一次可追溯的采收事件，以及 Zava 的四段式质检体系。",
     "file": "learn/zava-grove-to-shelf/03-harvest-and-quality.md",
+    "fileZh": "learn/zava-grove-to-shelf/03-harvest-and-quality.zh.md",
     "embed": "official/zava-grove-to-shelf-step-2",
     "ref": {
      "slug": "zava-grove-to-shelf",
@@ -583,8 +749,11 @@ export const COURSES = [
    {
     "slug": "cold-chain-logistics",
     "title": "Cold-Chain Logistics",
+    "titleZh": "冷链物流",
     "desc": "Add Shipment and ColdChainSensor to model the perishable logistics layer — and the live temperature telemetry that drives Zava's most important alerting rule.",
+    "descZh": "加入 Shipment 和 ColdChainSensor，为易腐品物流层建模——以及驱动 Zava 最重要那条告警规则的实时温度遥测数据。",
     "file": "learn/zava-grove-to-shelf/04-cold-chain-logistics.md",
+    "fileZh": "learn/zava-grove-to-shelf/04-cold-chain-logistics.zh.md",
     "embed": "official/zava-grove-to-shelf-step-3",
     "ref": {
      "slug": "zava-grove-to-shelf",
@@ -594,8 +763,11 @@ export const COURSES = [
    {
     "slug": "retail-fulfillment",
     "title": "Retail Fulfillment",
+    "titleZh": "零售履约",
     "desc": "Add RetailDC, Store and Order to connect Zava's supply chain to its retail partners and to revenue.",
+    "descZh": "加入 RetailDC、Store 和 Order，把 Zava 的供应链接到零售伙伴，也接到收入。",
     "file": "learn/zava-grove-to-shelf/05-retail-fulfillment.md",
+    "fileZh": "learn/zava-grove-to-shelf/05-retail-fulfillment.zh.md",
     "embed": "official/zava-grove-to-shelf-step-4",
     "ref": {
      "slug": "zava-grove-to-shelf",
@@ -605,8 +777,11 @@ export const COURSES = [
    {
     "slug": "complete-model",
     "title": "Complete Model",
+    "titleZh": "完整模型",
     "desc": "Add SustainabilityProgram to close the grove-to-shelf model — 12 entities, 13 relationships, ready for the demo.",
+    "descZh": "加入 SustainabilityProgram，补完从果园到货架的模型——12 个实体、13 条关系，随时可以上台演示。",
     "file": "learn/zava-grove-to-shelf/06-complete-model.md",
+    "fileZh": "learn/zava-grove-to-shelf/06-complete-model.zh.md",
     "embed": "official/zava-grove-to-shelf-step-5",
     "ref": {
      "slug": "zava-grove-to-shelf",
@@ -618,23 +793,31 @@ export const COURSES = [
  {
   "slug": "fibo-loans-lab",
   "title": "FIBO Loans Lab",
+  "titleZh": "FIBO 贷款实验室",
   "desc": "Build a FIBO-inspired loans ontology step by step — adapted from the EDM Council Financial Industry Business Ontology (FIBO) under the MIT License.",
+  "descZh": "从贷款三角出发，逐步加入抵押品、还款计划、贷后服务与风险分类。",
   "type": "lab",
   "icon": "🏛️",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "What is FIBO, where does it come from, and what we'll build in this lab.",
+    "descZh": "FIBO 是什么、从何而来，以及本实验室要构建的东西。",
     "file": "learn/fibo-loans-lab/01-scenario-overview.md",
+    "fileZh": "learn/fibo-loans-lab/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "core-loan-triad",
     "title": "Core Loan Triad",
+    "titleZh": "核心贷款三角",
     "desc": "Model the foundational FIBO loan triangle — Loan, Borrower, and Lender — with properties and relationships.",
+    "descZh": "建模 FIBO 贷款三角的基础——Loan、Borrower 与 Lender，连同它们的属性和关系。",
     "file": "learn/fibo-loans-lab/02-core-loan-triad.md",
+    "fileZh": "learn/fibo-loans-lab/02-core-loan-triad.zh.md",
     "embed": "official/fibo-loans-step-1",
     "ref": {
      "slug": "fibo-loans",
@@ -644,8 +827,11 @@ export const COURSES = [
    {
     "slug": "collateral-and-schedules",
     "title": "Collateral and Schedules",
+    "titleZh": "抵押品与还款计划",
     "desc": "Add security agreements and repayment cadence using FIBO's collateral and payment schedule concepts.",
+    "descZh": "用 FIBO 的抵押品与还款计划概念，为模型加上担保协议和还款节奏。",
     "file": "learn/fibo-loans-lab/03-collateral-and-schedules.md",
+    "fileZh": "learn/fibo-loans-lab/03-collateral-and-schedules.zh.md",
     "embed": "official/fibo-loans-step-2",
     "ref": {
      "slug": "fibo-loans",
@@ -655,8 +841,11 @@ export const COURSES = [
    {
     "slug": "servicing-and-payment-history",
     "title": "Servicing and Payment History",
+    "titleZh": "贷款服务与还款历史",
     "desc": "Extend the model with FIBO servicing organizations and auditable payment events.",
+    "descZh": "用 FIBO 的贷款服务机构和可审计的还款事件扩展模型。",
     "file": "learn/fibo-loans-lab/04-servicing-and-payment-history.md",
+    "fileZh": "learn/fibo-loans-lab/04-servicing-and-payment-history.zh.md",
     "embed": "official/fibo-loans-step-3",
     "ref": {
      "slug": "fibo-loans",
@@ -666,8 +855,11 @@ export const COURSES = [
    {
     "slug": "risk-and-classifiers",
     "title": "Risk and Classifiers",
+    "titleZh": "风险与分类器",
     "desc": "Add FIBO ownership and lien classifiers to support underwriting and collateral risk analysis.",
+    "descZh": "加入 FIBO 的所有权与留置权分类器，支撑授信审批和抵押品风险分析。",
     "file": "learn/fibo-loans-lab/05-risk-and-classifiers.md",
+    "fileZh": "learn/fibo-loans-lab/05-risk-and-classifiers.zh.md",
     "embed": "official/fibo-loans-step-4",
     "ref": {
      "slug": "fibo-loans",
@@ -679,23 +871,31 @@ export const COURSES = [
  {
   "slug": "fibo-risk-lab",
   "title": "FIBO Risk Management Lab",
+  "titleZh": "FIBO 风险管理实验室",
   "desc": "Build a FIBO-inspired risk management ontology step by step — covering industry classification, geographic risk, loan types, and regulatory compliance.",
+  "descZh": "行业分类、地理层级、贷款分级与监管语境，构成完整的风险模型。",
   "type": "lab",
   "icon": "🛡️",
   "articles": [
    {
     "slug": "scenario-overview",
     "title": "Scenario Overview",
+    "titleZh": "场景概览",
     "desc": "Why risk management needs ontologies, and what we'll build in this lab.",
+    "descZh": "风险管理为什么需要本体，以及本实验室要构建的东西。",
     "file": "learn/fibo-risk-lab/01-scenario-overview.md",
+    "fileZh": "learn/fibo-risk-lab/01-scenario-overview.zh.md",
     "embed": "",
     "ref": null
    },
    {
     "slug": "industry-classification",
     "title": "Step 1: Industry Classification",
+    "titleZh": "第 1 步：行业分类",
     "desc": "Model the economic hierarchy — Sector, Subsector, and IndustryGroup with climate and cyclicality attributes.",
+    "descZh": "建模经济层级——Sector、Subsector 与 IndustryGroup，并带上气候与周期性属性。",
     "file": "learn/fibo-risk-lab/02-industry-classification.md",
+    "fileZh": "learn/fibo-risk-lab/02-industry-classification.zh.md",
     "embed": "official/fibo-risk-step-1",
     "ref": {
      "slug": "fibo-risk",
@@ -705,8 +905,11 @@ export const COURSES = [
    {
     "slug": "geographic-hierarchy",
     "title": "Step 2: Geographic Hierarchy",
+    "titleZh": "第 2 步：地理层级",
     "desc": "Add regions, countries, and jurisdictions with disaster-zone flags for geographic concentration analysis.",
+    "descZh": "加入区域、国家与司法辖区，并带上灾害区标记，用于地域集中度分析。",
     "file": "learn/fibo-risk-lab/03-geographic-hierarchy.md",
+    "fileZh": "learn/fibo-risk-lab/03-geographic-hierarchy.zh.md",
     "embed": "official/fibo-risk-step-2",
     "ref": {
      "slug": "fibo-risk",
@@ -716,8 +919,11 @@ export const COURSES = [
    {
     "slug": "loan-classification",
     "title": "Step 3: Loan Classification",
+    "titleZh": "第 3 步：贷款分级",
     "desc": "Add loan types with Basel risk weights, collateral categories, and OCC/FDIC concentration buckets.",
+    "descZh": "加入带巴塞尔风险权重的贷款类型、抵押品类别，以及 OCC／FDIC 的集中度分桶。",
     "file": "learn/fibo-risk-lab/04-loan-classification.md",
+    "fileZh": "learn/fibo-risk-lab/04-loan-classification.zh.md",
     "embed": "official/fibo-risk-step-3",
     "ref": {
      "slug": "fibo-risk",
@@ -727,8 +933,11 @@ export const COURSES = [
    {
     "slug": "regulatory-context",
     "title": "Step 4: Regulatory Context",
+    "titleZh": "第 4 步：监管语境",
     "desc": "Complete the model with banking regulations, concentration limits, and cross-domain connections.",
+    "descZh": "用银行业监管规定、集中度限额和跨域连接，把模型收口。",
     "file": "learn/fibo-risk-lab/05-regulatory-context.md",
+    "fileZh": "learn/fibo-risk-lab/05-regulatory-context.zh.md",
     "embed": "official/fibo-risk-step-4",
     "ref": {
      "slug": "fibo-risk",
