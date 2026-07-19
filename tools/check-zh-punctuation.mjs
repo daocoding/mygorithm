@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = 'site/learn';
+// Every imported module carries a translation; if the count drops, something
+// deleted them rather than the corpus legitimately shrinking. Raise on import.
+const EXPECTED_MIN_FILES = 61;
 const CJK = '[\\u4e00-\\u9fff\\u3400-\\u4dbf]';
 const BAD = new RegExp(CJK + '\\s*([,:;?!])', 'g');
 
@@ -33,6 +36,29 @@ for (const dir of fs.readdirSync(ROOT)) {
   }
 }
 
-console.log(`zh files scanned: ${files} | half-width punctuation after CJK: ${total}`);
+// The catalogue's zh titles/domains/descriptions are hand-authored Chinese too,
+// and they live in a generated .js file rather than a .zh.md — same typography
+// rules apply, so check them from the same instrument.
+const { CATALOG } = await import('../site/gen/catalog-index.js');
+let catFields = 0;
+for (const c of CATALOG) {
+  for (const [k, v] of [['nameZh', c.nameZh], ['domainZh', c.domainZh], ['descZh', c.descZh]]) {
+    if (!v) continue;
+    catFields++;
+    BAD.lastIndex = 0;
+    if (BAD.test(v)) { total++; findings.push(`catalog ${c.slug}.${k}: «${v}»`); }
+  }
+}
+
+console.log(`zh files scanned: ${files} | catalogue zh fields: ${catFields} | half-width punctuation after CJK: ${total}`);
 if (findings.length) { console.log(findings.join('\n')); process.exit(1); }
+
+// A checker that reports "clean" over an empty set is a fake pass — it said
+// exactly that after an aborted import had deleted every .zh.md on disk.
+// Zero findings only means something when there was something to find.
+if (files < EXPECTED_MIN_FILES) {
+  console.error(`FAIL: expected at least ${EXPECTED_MIN_FILES} .zh.md files under ${ROOT}, found ${files}.` +
+    (files === 0 ? ' The translations are missing from disk — this is not a pass.' : ''));
+  process.exit(1);
+}
 console.log('punctuation: clean');

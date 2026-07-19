@@ -85,7 +85,9 @@ export const STR = {
       kicker: 'PLAYGROUND', mayaTitle: 'Maya’s mygorithm.',
       mayaDesc: 'One knowledge worker, fully mapped. Click any node to read it; drag to rearrange; toggle kinds below.',
       catDescSuffix: ' Labels stay on — read the verbs.',
-      info: (n, e) => n + ' entity types · ' + e + ' relationships · Official sample from the open-source Ontology Playground (MIT)',
+      info: (n, e, g) => n + ' entity types · ' + e + ' relationships · ' +
+        (g === 'community' ? 'Community contribution to' : 'Official sample from') +
+        ' the open-source Ontology Playground (MIT)',
       pickerMaya: 'Maya — personal',
       nothing: 'Nothing selected.',
       hintMaya: 'Click a node to read its properties and threads. Try Curiosity — see what it guides.',
@@ -232,7 +234,8 @@ export const STR = {
       kicker: '游乐场', mayaTitle: '玛雅的 mygorithm。',
       mayaDesc: '一位知识工作者，完整成图。点击节点读它的属性；拖动重新排布；用下方的类别开关筛选。',
       catDescSuffix: ' 标签常亮——请读那些动词。',
-      info: (n, e) => n + ' 种实体 · ' + e + ' 条关系 · 开源 Ontology Playground 官方样本（MIT，保留英文原文）',
+      info: (n, e, g) => n + ' 种实体 · ' + e + ' 条关系 · 开源 Ontology Playground ' +
+        (g === 'community' ? '社区贡献' : '官方样本') + '（MIT，保留英文原文）',
       pickerMaya: '玛雅 — 个人',
       nothing: '尚未选中。',
       hintMaya: '点击节点，读它的属性和线。试试「好奇」——看看它在指引什么。',

@@ -18,19 +18,48 @@ if (!REPO || !existsSync(join(REPO, 'catalogue'))) {
 }
 const SITE = join(new URL('..', import.meta.url).pathname, 'site');
 
-// zh framing for entries we curate (dual-authored; reproduced community
-// entries stay in their authors' English per the fidelity rule).
+// zh framing for every catalogue entry (dual-authored, not machine-translated).
+// n = the map's name as a Chinese reader would say it; d = domain badge;
+// z = description, written from each ontology's ACTUAL parsed classes.
+// Scope note: this translates the WAYFINDING layer only. Schema identifiers,
+// class names, properties and RDF stay verbatim English — provenance is the
+// artifact; the title is how someone finds it.
+// Proper nouns stay Latin (Fourth Coffee, FIBO, Zava, Discord, Fabric, DevOps).
 const ZH = {
-  'cosmic-coffee':        { d: '零售', z: '一家咖啡连锁：顾客、订单、商品、门店、供应商，以及其间的货运。' },
-  'ecommerce':            { d: '电商', z: '线上零售：买家、商品、购物车、订单与评价。' },
-  'healthcare':           { d: '医疗', z: '患者照护：医护、预约、诊断与处方。' },
-  'finance':              { d: '金融', z: '金融服务：客户、账户、交易、贷款与投资。' },
-  'manufacturing':        { d: '制造', z: '一条产线：机器、传感器、工单、零件与质检。' },
-  'university':           { d: '教育', z: '一所大学：学生、教授、课程、院系与选课。' },
-  'fibo-loans':           { d: '金融实验室', z: 'FIBO 贷款实验室：从贷款三角到抵押、还款计划与风险分类，逐步织成。' },
-  'fibo-risk':            { d: '金融实验室', z: 'FIBO 风险实验室：行业分类、地理层级、贷款分级与监管语境。' },
-  'iq-lab-retail':        { d: '零售实验室', z: '零售供应链实验室：从核心商务实体到履约、库存与促销，八步织成完整链路。' },
-  'zava-grove-to-shelf':  { d: '冷链实验室', z: 'Zava 从果园到货架：种植、冷链物流、零售订单与可持续性的语义冷链。' }
+  // ---- official: the six classics, then the labs ----
+  'cosmic-coffee':        { n: 'Fourth Coffee 咖啡连锁', d: '零售', z: '一家咖啡连锁：顾客、订单、商品、门店、供应商，以及其间的货运。' },
+  'ecommerce':            { n: '电商平台', d: '电商', z: '线上零售：买家、商品、购物车、订单与评价。' },
+  'healthcare':           { n: '医疗体系', d: '医疗', z: '患者照护：医护、预约、诊断与处方。' },
+  'finance':              { n: '银行与金融', d: '金融', z: '金融服务：客户、账户、交易、贷款与投资。' },
+  'manufacturing':        { n: '智能制造', d: '制造', z: '一条产线：机器、传感器、工单、零件与质检。' },
+  'university':           { n: '大学体系', d: '教育', z: '一所大学：学生、教授、课程、院系与选课。' },
+  'fibo-loans':           { n: 'FIBO 贷款实验室', d: '金融实验室', z: 'FIBO 贷款实验室：从贷款三角到抵押、还款计划与风险分类，逐步织成。' },
+  'fibo-risk':            { n: 'FIBO 风险实验室', d: '金融实验室', z: 'FIBO 风险实验室：行业分类、地理层级、贷款分级与监管语境。' },
+  'iq-lab-retail':        { n: '零售供应链', d: '零售实验室', z: '零售供应链实验室：从核心商务实体到履约、库存与促销，八步织成完整链路。' },
+  'zava-grove-to-shelf':  { n: 'Zava 从果园到货架', d: '冷链实验室', z: 'Zava 从果园到货架：种植、冷链物流、零售订单与可持续性的语义冷链。' },
+
+  // ---- community (a-z by English name, as the picker orders them) ----
+  'c-baby-routine-tracking':                  { n: '婴儿作息记录', d: '家庭', z: '记录一个婴儿的一天：喂养、睡眠、换尿布，照护者的观察，以及从中浮现的作息规律。' },
+  'c-clinical-supply-chain-management':       { n: '临床试验供应链', d: '医药', z: '临床试验的药品供应：从研究、中心、受试者入组与访视，到药品生产、需求预测、仓储与跨国配送。' },
+  'c-cruise-company-ontology':                { n: '邮轮公司', d: '旅游', z: '一家邮轮公司：船舶、航次、航线与港口，客舱预订与宾客等级，以及船员和岸上行程。' },
+  'c-devops-value-stream-release-intelligence': { n: 'DevOps 价值流与发布洞察', d: '研发效能', z: '一条需求的完整旅程：从功能请求、工作项、构建流水线到发布上线，再到故障与复盘。' },
+  'c-discord-server-ontology':                { n: 'Discord 社区服务器', d: '社区', z: '一个 Discord 服务器：频道与分类、成员与角色、消息、话题串与表情回应，以及机器人和管理操作。' },
+  'c-emergency-management-agency':            { n: '应急管理与消防调度', d: '公共安全', z: '一通报警电话之后：调度中心分级派单，消防站出动人车编成的处置单元，直至事件处置完毕。' },
+  'c-fabric-data-quality':                    { n: 'Fabric 数据质量', d: '数据治理', z: '数据质量问题的追踪闭环：数据资产与管道、问题发现、根因定位，到数据工程师的修复。' },
+  'c-hr-system':                              { n: '人力资源体系', d: '人力资源', z: '一套人事骨架：员工、部门、岗位、任职关系与绩效评估。' },
+  // Two community authors modeled the same domain differently and both named it
+  // "Incident Management". The English picker shows a confusing duplicate; the
+  // Chinese titles say which lens each one is, and the descriptions lean into
+  // the contrast — two ontologies of one domain is the lesson, not a bug.
+  'c-incident-management-ontology':           { n: '事件管理（ITIL 精简版）', d: 'IT 运维', z: '最精简的 ITIL 事件管理：用户报障、事件与问题、受影响的服务与配置项，以及处理人。' },
+  'c-incident-management':                    { n: '事件管理（研发团队版）', d: 'IT 运维', z: '同一件事，换研发团队的视角：事件、根因与解决方案、变更请求，以及开发、测试、业务分析与架构师各自的位置。' },
+  'c-learning-ontology':                      { n: '学习与技能体系', d: '教育', z: '企业学习的骨架：培养项目、课程体系与学习内容，指派与完成记录，以及最终指向的技能。' },
+  'c-preventive-healthcare':                  { n: '预防医疗与健康管理', d: '健康', z: '一套预防式健康服务：会员与雇主渠道、体检观察与风险标记、干预建议与完成情况，以及订阅、购买与计费。' },
+  'c-productionline-ontology-sample':         { n: '产线示例', d: '制造', z: '一条产线的最小样本：工单与排程、操作员与技师，以及定位与环境两类传感器。' },
+  'c-sales-analytics-that-speaks-business':   { n: '会说业务话的销售分析', d: '销售分析', z: '把销售数据翻译成业务语言：客户与订单、发票与退货、仓储与门店，直到应收余额、营收与销售业绩。' },
+  'c-service-order-management':               { n: '服务工单管理', d: '售后服务', z: '售后现场的运转：服务工单与工程师、备件与仓储、发货与退货、回款与销售目标。' },
+  'c-supply-chain-disruption-risk-propagation': { n: '供应链中断与风险传导', d: '供应链', z: '一次中断如何顺着链条扩散：供应商、零部件与产品线，中断事件、风险评估、缓解措施与备选供应商。' },
+  'c-university-class-search':                { n: '高校排课与选课检索', d: '教育', z: '学生查一门课时，背后要串起的东西：课程与开课、班次与学期、授课教师、上课时间规律，以及校区、楼宇与教室。' }
 };
 
 // Display order: the six classics, then the labs, then community (a-z).
@@ -180,6 +209,7 @@ for (const slug of Object.keys(bases)) {
   writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: finalParsed.n, e: finalParsed.e }, steps: steps.map(s => ({ name: s.name, n: s.n, e: s.e })) }));
   index.push({
     slug, group: 'official', name: md.name || slug, desc: md.description || '',
+    nameZh: (ZH[slug] || {}).n || '',
     domainZh: (ZH[slug] || {}).d || '', descZh: (ZH[slug] || {}).z || '',
     icon: md.icon || '', category: md.category || '', entities: finalParsed.n.length, relationships: finalParsed.e.length,
     stepCount: steps.length, rdf: 'catalogue/official/' + basename(mainDir) + '/' + basename(rdfIn(mainDir))
@@ -203,7 +233,8 @@ readdirSync(comDir).filter(d => statSync(join(comDir, d)).isDirectory()).forEach
     if (existsSync(join(dir, 'metadata.json'))) copyFileSync(join(dir, 'metadata.json'), join(dst, 'metadata.json'));
     writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: p.n, e: p.e }, steps: [] }));
     community.push({
-      slug, group: 'community', name: md.name || name, desc: md.description || '', domainZh: '', descZh: '',
+      slug, group: 'community', name: md.name || name, desc: md.description || '',
+      nameZh: (ZH[slug] || {}).n || '', domainZh: (ZH[slug] || {}).d || '', descZh: (ZH[slug] || {}).z || '',
       icon: md.icon || '', category: md.category || '', author: md.author || author,
       entities: p.n.length, relationships: p.e.length, stepCount: 0,
       rdf: 'catalogue/community/' + author + '/' + name + '/' + basename(rdf)
@@ -215,6 +246,8 @@ community.sort((a, b) => a.name.localeCompare(b.name));
 const ordered = OFFICIAL_ORDER.map(s => index.find(x => x.slug === s)).filter(Boolean)
   .concat(index.filter(x => !OFFICIAL_ORDER.includes(x.slug)))
   .concat(community);
+// A new upstream ontology arriving in a re-sync must not slip out in English
+// only — the Chinese picker would show a hole. Fail the import instead.
 writeFileSync(join(SITE, 'gen', 'catalog-index.js'),
   '// GENERATED by tools/import-ms-repo.mjs — do not edit by hand.\n' +
   'export const CATALOG = ' + JSON.stringify(ordered, null, 1) + ';\n');
@@ -291,6 +324,22 @@ if (existsSync(join(REPO, 'data', 'reference'))) {
 if (unresolvedEmbeds.length) {
   console.error('\nFAIL: unresolved course embeds (every module embed must map to an imported ontology):');
   unresolvedEmbeds.forEach(u => console.error('  !! ' + u));
+  process.exit(1);
+}
+
+// Catalogue zh coverage. This MUST stay down here with the other guards, after
+// site/learn has been rebuilt and our .zh.md translations written back to disk.
+// An early exit above would land between the wipe and the restore and delete
+// all 61 of them — which is exactly what happened while testing this check.
+const staleZh = Object.keys(ZH).filter(s => !ordered.some(c => c.slug === s));
+if (staleZh.length) console.warn('  !! zh entries with no matching ontology (typo?): ' + staleZh.join(', '));
+
+const untranslated = ordered.filter(c => !c.nameZh || !c.domainZh || !c.descZh);
+if (untranslated.length) {
+  console.error('\nFAIL: no zh framing for ' + untranslated.length + ' catalogue entr' +
+    (untranslated.length === 1 ? 'y' : 'ies') + ' — add to the ZH table in this file:');
+  untranslated.forEach(c => console.error(`  !! '${c.slug}': missing ` +
+    [!c.nameZh && 'n', !c.domainZh && 'd', !c.descZh && 'z'].filter(Boolean).join('+') + `  (EN: ${c.name})`));
   process.exit(1);
 }
 

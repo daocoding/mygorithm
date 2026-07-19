@@ -532,14 +532,17 @@ class App extends Component {
     }) : [];
     // Grouped, filterable picker over the whole imported catalogue.
     const q = st.catQuery.trim().toLowerCase();
-    const match = (e) => !q || (e.name + ' ' + (e.desc || '') + ' ' + (e.descZh || '') + ' ' + (e.author || '')).toLowerCase().includes(q);
+    // Either language finds a map: the query runs over both titles and both
+    // descriptions regardless of which language the UI is currently in.
+    const catName = (c) => (zh && c.nameZh) ? c.nameZh : c.name;
+    const match = (e) => !q || (e.name + ' ' + (e.nameZh || '') + ' ' + (e.desc || '') + ' ' + (e.descZh || '') + ' ' + (e.author || '')).toLowerCase().includes(q);
     const pill = (id, label) => ({ id, t: label, bg: st.pgId === id ? '#f5f5f7' : 'rgba(255,255,255,0.05)', fg: st.pgId === id ? '#08080d' : 'rgba(255,255,255,0.65)', onC: () => this.switchPg(id) });
     const inGroup = (g) => CATALOG.filter(c => c.group === 'official' && (g === 'labs' ? LAB_SLUGS.includes(c.slug) : !LAB_SLUGS.includes(c.slug))).filter(match);
     const pgGroups = [
       { key: 'personal', n: s.groups.personal, items: (!q || s.play.pickerMaya.toLowerCase().includes(q) || 'maya'.includes(q)) ? [pill('maya', s.play.pickerMaya)] : [] },
-      { key: 'official', n: s.groups.official, items: inGroup('official').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + c.name)) },
-      { key: 'labs', n: s.groups.labs, items: inGroup('labs').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + c.name)) },
-      { key: 'community', n: s.groups.community, items: CATALOG.filter(c => c.group === 'community').filter(match).map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + c.name)) }
+      { key: 'official', n: s.groups.official, items: inGroup('official').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) },
+      { key: 'labs', n: s.groups.labs, items: inGroup('labs').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) },
+      { key: 'community', n: s.groups.community, items: CATALOG.filter(c => c.group === 'community').filter(match).map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) }
     ].filter(g => g.items.length);
     const pgTotal = CATALOG.length + 1;
     // Step control: full map plus each captured build stage
@@ -642,6 +645,7 @@ class App extends Component {
       mPrevLbl: s.courses.prev, mNextLbl: s.courses.next,
       mLast: !!(curCourse && curArtIdx === curCourse.articles.length - 1),
       mEmbed: curArt && curArt.ref ? catBySlug[curArt.ref.slug] : null,
+      mEmbedName: (curArt && curArt.ref && catBySlug[curArt.ref.slug]) ? catName(catBySlug[curArt.ref.slug]) : '',
       mEmbedVals: (curArt && curArt.ref) ? this.gvals(this.pgKey(curArt.ref.slug, curArt.ref.step ? curArt.ref.step - 1 : null), { lblAll: true }) : { nodes: [], edges: [], tags: [] },
       mOpenPg: (curArt && curArt.ref) ? () => this.loadCat(curArt.ref.slug) : null,
       mOpenPgLbl: s.courses.openInPg
@@ -681,10 +685,10 @@ class App extends Component {
       pgAuthor: (curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : '',
       pgRdf: curCat ? curCat.rdf : '', pgRdfLbl: s.pg.rdfLink,
       pgLoading: !!curCat && !this.sims[pk], pgLoadingLbl: s.pg.loading,
-      pgTitle: curCat ? curCat.name + '.' : s.play.mayaTitle,
+      pgTitle: curCat ? catName(curCat) + '.' : s.play.mayaTitle,
       pgDesc: curCat ? ((zh && curCat.descZh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
       pgLegendOn: st.pgId === 'maya', pgInfoOn: !!curCat,
-      pgInfo: curCat ? s.play.info(curCat.entities, curCat.relationships) : '',
+      pgInfo: curCat ? s.play.info(curCat.entities, curCat.relationships, curCat.group) : '',
       inspHint: curCat ? s.play.hintCat : s.play.hintMaya,
       inspDescOn: !!(selN && selN.desc), inspDesc: (selN && selN.desc) || '',
       inspOn: !!selN, inspOff: !selN,
@@ -988,7 +992,7 @@ ${v.rModule && html`
    <div class="mod-side" style="position:sticky;top:96px;">
     <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:24px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:24px 24px;">
      <div style="padding:14px 18px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:10px;">
-      <div style="font-size:13px;font-weight:600;">${v.mEmbed.icon} ${v.mEmbed.name}</div>
+      <div style="font-size:13px;font-weight:600;">${v.mEmbed.icon} ${v.mEmbedName}</div>
       <div style="font-size:11.5px;color:rgba(255,255,255,0.4);font-variant-numeric:tabular-nums;">${v.mEmbedVals.nodes.length} · ${v.mEmbedVals.edges.length}</div>
      </div>
      <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:420px;display:block;touch-action:none;user-select:none;">
