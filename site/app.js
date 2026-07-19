@@ -5,8 +5,9 @@
 // design comp; the design tool's hero switcher is intentionally not shipped.
 
 import { html, render, Component } from './vendor/preact-htm.module.js';
-import { T, VERBS, PAL, CATS, SUG, LSTEPS, LESSONS, QUIZ, MAYA, HERO, LES, LESTAGS } from './data.js';
+import { T, VERBS, PAL, CATS, SUG, SUG_ZH, LSTEPS, LESSONS, QUIZ, MAYA, HERO, LES, LESTAGS } from './data.js';
 import { buildCoachPack } from './coachpack.js';
+import { STR, VERB_ZH, initialLang } from './i18n.js';
 
 const ROUTES = ['home','learn','cat','lesson','play','build','me'];
 const routeFromHash = () => {
@@ -18,6 +19,7 @@ class App extends Component {
   constructor() {
     super();
     this.state = {
+      lang: initialLang(),
       route: routeFromHash(), lessonStep: 0, q1: null, q2: null, sel: 'cur', hidden: {}, pgId: 'maya', buildStep: 0,
       picks: { role: [], value: [], habit: [], skill: [], person: [], goal: [] },
       ins: { role: '', value: '', habit: '', skill: '', person: '', goal: '' },
@@ -121,6 +123,7 @@ class App extends Component {
     window.addEventListener('pointerup', this._up);
     window.addEventListener('hashchange', this._hc);
     this.raf = requestAnimationFrame(() => this.loopTick());
+    this.applyLangMeta();
   }
   componentWillUnmount() {
     cancelAnimationFrame(this.raf);
@@ -128,6 +131,20 @@ class App extends Component {
     window.removeEventListener('pointerup', this._up);
     window.removeEventListener('hashchange', this._hc);
     clearTimeout(this._tt);
+  }
+
+  /* ---------- language ---------- */
+
+  S() { return STR[this.state.lang]; }
+  verbL(v) { return this.state.lang === 'zh' ? (VERB_ZH[v] || v) : v; }
+  applyLangMeta() {
+    document.title = this.S().title;
+    document.documentElement.lang = this.state.lang === 'zh' ? 'zh-CN' : 'en';
+  }
+  toggleLang() {
+    const lang = this.state.lang === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('mygorithm.lang', lang); } catch (err) {}
+    this.setState({ lang }, () => this.applyLangMeta());
   }
 
   /* ---------- routing ---------- */
@@ -206,7 +223,7 @@ class App extends Component {
   }
   weave() {
     const p = this.state.picks;
-    if (!p.role.length) { this.notify('Pick at least one role first.'); this.setState({ buildStep: 0 }); return; }
+    if (!p.role.length) { this.notify(this.S().toast.pickRole); this.setState({ buildStep: 0 }); return; }
     const att = this.normAtt(); const nds = [{ id: 'you', type: 'you', label: 'You', r: 21 }]; const eds = [];
     const add = (cat, l, i) => { const id = cat + '-' + i; nds.push({ id, type: cat, label: l, r: cat === 'role' ? 13 + Math.round((att[l] || 0) * 0.18) : (cat === 'goal' || cat === 'value' ? 12 : 11) }); return id; };
     p.role.forEach((l, i) => { const id = add('role', l, i); eds.push({ from: 'you', to: id, lbl: 'embodies', len: 135 }); });
@@ -220,7 +237,7 @@ class App extends Component {
     try { localStorage.setItem('mygorithm.v1', JSON.stringify(me)); } catch (err) {}
     this.setState({ me, meSel: null, connect: false, linkFrom: null });
     this.go('me');
-    this.notify('Woven. This is you — so far.');
+    this.notify(this.S().toast.woven);
   }
 
   /* ---------- your mygorithm ---------- */
@@ -228,14 +245,14 @@ class App extends Component {
   meClick(n) {
     const st = this.state;
     if (st.connect) {
-      if (!st.linkFrom) { this.setState({ linkFrom: n.id }); this.notify('First node: ' + n.label + ' — now pick a second.'); }
+      if (!st.linkFrom) { this.setState({ linkFrom: n.id }); this.notify(this.S().toast.first(n.label)); }
       else if (n.id !== st.linkFrom) {
         this.sims.me.edges.push({ from: st.linkFrom, to: n.id, lbl: st.verb });
         this.sims.me.alpha = Math.max(this.sims.me.alpha, 0.3);
         const me = this.serializeMe(st.me ? st.me.att : {});
         try { localStorage.setItem('mygorithm.v1', JSON.stringify(me)); } catch (err) {}
         this.setState({ me, connect: false, linkFrom: null });
-        this.notify('Thread added.');
+        this.notify(this.S().toast.thread);
       }
       return;
     }
@@ -260,19 +277,19 @@ class App extends Component {
     const blob = new Blob([x], { type: 'application/rdf+xml' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mygorithm.rdf'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    this.notify('mygorithm.rdf — the same RDF the open-source playground speaks.');
+    this.notify(this.S().toast.rdf);
   }
   coachPack() {
     const m = this.state.me; if (!m) return;
-    const md = buildCoachPack(m);
+    const md = buildCoachPack(m, this.state.lang);
     const blob = new Blob([md], { type: 'text/markdown' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mygorithm-coach-pack.md'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    const done = ok => this.notify(ok ? 'Coach Pack copied + downloaded — paste it to any agent.' : 'Coach Pack downloaded — paste it to any agent.');
+    const done = ok => this.notify(ok ? this.S().toast.coachCopied : this.S().toast.coachDl);
     try { navigator.clipboard.writeText(md).then(() => done(true), () => done(false)); } catch (err) { done(false); }
   }
   startOver() {
-    if (!window.confirm('Erase your mygorithm and start again?')) return;
+    if (!window.confirm(this.S().confirmErase)) return;
     try { localStorage.removeItem('mygorithm.v1'); } catch (err) {}
     this.sims.me = null;
     this.setState({ me: null, buildStep: 0, meSel: null, connect: false, linkFrom: null, att: {} });
@@ -297,7 +314,7 @@ class App extends Component {
       const x1 = p.x + dx * (p.r + 2), y1 = p.y + dy * (p.r + 2), x2 = q.x - dx * (q.r + 8), y2 = q.y - dy * (q.r + 8);
       const on = sel && (e.from === sel || e.to === sel);
       const showL = on || opt.lblAll;
-      edges.push({ x1: +x1.toFixed(1), y1: +y1.toFixed(1), x2: +x2.toFixed(1), y2: +y2.toFixed(1), o: on ? 0.85 : (sel ? 0.1 : 0.26), w: on ? 1.8 : 1.1, da: e.da || '', lbl: showL ? e.lbl : '', mx: +((x1 + x2) / 2).toFixed(1), my: +((y1 + y2) / 2 - 6).toFixed(1) });
+      edges.push({ x1: +x1.toFixed(1), y1: +y1.toFixed(1), x2: +x2.toFixed(1), y2: +y2.toFixed(1), o: on ? 0.85 : (sel ? 0.1 : 0.26), w: on ? 1.8 : 1.1, da: e.da || '', lbl: showL ? this.verbL(e.lbl) : '', mx: +((x1 + x2) / 2).toFixed(1), my: +((y1 + y2) / 2 - 6).toFixed(1) });
     });
     const nodes = s.nodes.filter(vis).map(n => {
       const base = (key === 'lesson' && step < 1 && n.type !== 'you') ? '#75757f' : (n.c || T[n.type].c);
@@ -308,19 +325,20 @@ class App extends Component {
         sw: n.id === sel ? 2.5 : (n.cls ? 1.4 : 0),
         sc: n.cls ? base : '#f5f5f7',
         da: n.cls ? '4 5' : '',
-        lbl: n.label, ly: +(n.y + n.r + 16).toFixed(1),
+        lbl: (this.state.lang === 'zh' && n.zh) ? n.zh : n.label, ly: +(n.y + n.r + 16).toFixed(1),
         lo: sel ? ((n.id === sel || adj[n.id]) ? 0.9 : 0.25) : 0.8,
         onD: (e) => this.startDrag(e, s, n, opt.onSel)
       };
     });
     let tags = [];
-    if (key === 'lesson' && step === 2) { tags = LESTAGS.map(t => { const n = byId[t.id]; return { x: +n.x.toFixed(1), y: +(n.y - n.r - 12).toFixed(1), t: t.t }; }); }
+    if (key === 'lesson' && step === 2) { tags = LESTAGS.map(t => { const n = byId[t.id]; return { x: +n.x.toFixed(1), y: +(n.y - n.r - 12).toFixed(1), t: (this.state.lang === 'zh' && t.tz) ? t.tz : t.t }; }); }
     return { nodes, edges, tags };
   }
 
   renderVals() {
     const st = this.state, r = st.route;
-    const navTabs = [['Ontology School', 'learn', r === 'learn' || r === 'lesson'], ['Catalogue', 'cat', r === 'cat'], ['Playground', 'play', r === 'play'], ['Your Mygorithm', 'me', r === 'me' || r === 'build']].map(t => ({ l: t[0], c: t[2] ? '#f5f5f7' : 'rgba(255,255,255,0.55)', onC: () => this.go(t[1]) }));
+    const s = this.S(), zh = st.lang === 'zh';
+    const navTabs = [[s.nav.learn, 'learn', r === 'learn' || r === 'lesson'], [s.nav.cat, 'cat', r === 'cat'], [s.nav.play, 'play', r === 'play'], [s.nav.me, 'me', r === 'me' || r === 'build']].map(t => ({ l: t[0], c: t[2] ? '#f5f5f7' : 'rgba(255,255,255,0.55)', onC: () => this.go(t[1]) }));
     const hero = this.gvals('hero', {});
     const les = this.gvals('lesson', { lblAll: st.lessonStep >= 3 });
     const pk = this.pgKey();
@@ -330,7 +348,7 @@ class App extends Component {
     const ls = LSTEPS[Math.min(st.lessonStep, 5)];
     const lsQuiz = st.lessonStep === 6;
     const lsDots = [0, 1, 2, 3, 4, 5, 6].map(i => ({ bg: i <= st.lessonStep ? '#f5f5f7' : 'rgba(255,255,255,0.18)' }));
-    const qOpts = (qi, pick) => QUIZ[qi].opts.map((t, j) => {
+    const qOpts = (qi, pick) => (zh ? QUIZ[qi].optsZh : QUIZ[qi].opts).map((t, j) => {
       const a = QUIZ[qi].a; let bg = 'rgba(255,255,255,0.035)', bc = 'rgba(255,255,255,0.12)', fg = 'rgba(255,255,255,0.8)', ic = '';
       if (pick != null) {
         if (j === pick && j === a) { bg = 'oklch(0.72 0.15 150 / 0.14)'; bc = 'oklch(0.72 0.15 150 / 0.7)'; fg = '#eafff1'; ic = '✓'; }
@@ -341,33 +359,33 @@ class App extends Component {
     });
     const quizDone = st.q1 === QUIZ[0].a && st.q2 === QUIZ[1].a;
     const lessons = LESSONS.map((L, i) => {
-      const badge = i === 0 ? (quizDone ? 'Completed' : 'New') : 'Soon';
+      const badge = i === 0 ? (quizDone ? s.learn.badgeDone : s.learn.badgeNew) : s.learn.badgeSoon;
       const bc = i === 0 ? (quizDone ? 'oklch(0.75 0.14 150)' : 'oklch(0.75 0.14 252)') : 'rgba(255,255,255,0.35)';
       const bb = i === 0 ? (quizDone ? 'oklch(0.75 0.14 150 / 0.4)' : 'oklch(0.75 0.14 252 / 0.4)') : 'rgba(255,255,255,0.14)';
-      return { n: L.n, t: L.t, d: L.d, badge, bc, bb, o: L.open ? 1 : 0.42, cur: L.open ? 'pointer' : 'default', onC: L.open ? () => this.go('lesson') : () => {} };
+      return { n: L.n, t: zh ? L.tz : L.t, d: zh ? L.dz : L.d, badge, bc, bb, o: L.open ? 1 : 0.42, cur: L.open ? 'pointer' : 'default', onC: L.open ? () => this.go('lesson') : () => {} };
     });
     const ps = this.sims[pk];
     const selN = (st.sel && ps) ? ps.nodes.find(n => n.id === st.sel) : null;
     const pgById = {}; if (ps) ps.nodes.forEach(n => { pgById[n.id] = n; });
     const inspLinks = (selN && ps) ? ps.edges.filter(e => e.from === st.sel || e.to === st.sel).map(e => {
       const oid = e.from === st.sel ? e.to : e.from; const o = pgById[oid];
-      return { d: e.from === st.sel ? '→' : '←', verb: e.lbl, other: o.label, card: e.card || '', onC: () => this.setState({ sel: oid }) };
+      return { d: e.from === st.sel ? '→' : '←', verb: this.verbL(e.lbl), other: (zh && o.zh) ? o.zh : o.label, card: e.card || '', onC: () => this.setState({ sel: oid }) };
     }) : [];
-    const pgPicker = [{ t: 'Maya — personal', id: 'maya' }].concat(CATS.map(c => ({ t: c.name, id: c.id }))).map(p => ({ t: p.t, bg: st.pgId === p.id ? '#f5f5f7' : 'rgba(255,255,255,0.05)', fg: st.pgId === p.id ? '#08080d' : 'rgba(255,255,255,0.65)', onC: () => this.switchPg(p.id) }));
-    const catCards = [{ domain: 'Personal', ac: 'oklch(0.74 0.14 252)', badge: 'The point', name: 'Maya’s mygorithm', desc: 'One knowledge worker mapped as an ontology — the example the School teaches from.', dots: ['role', 'value', 'habit', 'skill', 'person', 'goal'].map(t => ({ c: T[t].c })), meta: '20 entities · 22 threads', onC: () => this.loadCat('maya') }]
-      .concat(CATS.map((c, i) => ({ domain: c.domain, ac: PAL[i % PAL.length], badge: 'Official', name: c.name, desc: c.desc, dots: c.n.map((x, j) => ({ c: PAL[j % PAL.length] })), meta: c.n.length + ' entity types · ' + c.e.length + ' relationships', onC: () => this.loadCat(c.id) })));
-    const pgLegend = ['role', 'value', 'habit', 'skill', 'person', 'goal'].map(t => ({ n: T[t].n, c: T[t].c, o: st.hidden[t] ? 0.35 : 1, bg: st.hidden[t] ? 'transparent' : 'rgba(255,255,255,0.05)', onT: () => { const h = { ...this.state.hidden }; h[t] = !h[t]; this.setState({ hidden: h }); } }));
+    const pgPicker = [{ t: s.play.pickerMaya, id: 'maya' }].concat(CATS.map(c => ({ t: c.name, id: c.id }))).map(p => ({ t: p.t, bg: st.pgId === p.id ? '#f5f5f7' : 'rgba(255,255,255,0.05)', fg: st.pgId === p.id ? '#08080d' : 'rgba(255,255,255,0.65)', onC: () => this.switchPg(p.id) }));
+    const catCards = [{ domain: s.cat.personal, ac: 'oklch(0.74 0.14 252)', badge: s.cat.badgePoint, name: s.cat.mayaName, desc: s.cat.mayaDesc, dots: ['role', 'value', 'habit', 'skill', 'person', 'goal'].map(t => ({ c: T[t].c })), meta: s.cat.mayaMeta, onC: () => this.loadCat('maya') }]
+      .concat(CATS.map((c, i) => ({ domain: zh ? c.domainZh : c.domain, ac: PAL[i % PAL.length], badge: s.cat.badgeOfficial, name: c.name, desc: zh ? c.descZh : c.desc, dots: c.n.map((x, j) => ({ c: PAL[j % PAL.length] })), meta: s.cat.catMeta(c.n.length, c.e.length), onC: () => this.loadCat(c.id) })));
+    const pgLegend = ['role', 'value', 'habit', 'skill', 'person', 'goal'].map(t => ({ n: s.T[t][0], c: T[t].c, o: st.hidden[t] ? 0.35 : 1, bg: st.hidden[t] ? 'transparent' : 'rgba(255,255,255,0.05)', onT: () => { const h = { ...this.state.hidden }; h[t] = !h[t]; this.setState({ hidden: h }); } }));
     const cats = ['role', 'value', 'habit', 'skill', 'person', 'goal'];
     const chip = (cat) => {
-      const sug = SUG[cat]; const list = sug.concat(st.picks[cat].filter(x => sug.indexOf(x) < 0)); const c = T[cat].c;
+      const sug = zh ? SUG_ZH[cat] : SUG[cat]; const list = sug.concat(st.picks[cat].filter(x => sug.indexOf(x) < 0)); const c = T[cat].c;
       return list.map(t => {
         const on = st.picks[cat].indexOf(t) >= 0;
         return { t, bg: on ? c : 'rgba(255,255,255,0.04)', fg: on ? '#08080d' : 'rgba(255,255,255,0.75)', bc: on ? 'transparent' : 'rgba(255,255,255,0.14)', onT: () => this.togglePick(cat, t) };
       });
     };
     const inp = (cat) => ({ v: st.ins[cat], onI: (e) => { const ins = { ...this.state.ins }; ins[cat] = e.target.value; this.setState({ ins }); }, onK: (e) => { if (e.key === 'Enter') this.addCustom(cat); }, onA: () => this.addCustom(cat) });
-    const cnt = (cat) => st.picks[cat].length ? st.picks[cat].length + ' selected' : 'None yet';
-    const invGroups = cats.filter(c => st.picks[c].length).map(c => ({ n: T[c].n.toUpperCase(), c: T[c].c, items: st.picks[c] }));
+    const cnt = (cat) => s.build.cnt(st.picks[cat].length);
+    const invGroups = cats.filter(c => st.picks[c].length).map(c => ({ n: s.T[c][0].toUpperCase(), c: T[c].c, items: st.picks[c] }));
     const invTotal = cats.reduce((n, c) => n + st.picks[c].length, 0);
     let sum = 0; st.picks.role.forEach(l => { sum += st.att[l] != null ? st.att[l] : 25; });
     const attRows = st.picks.role.map(l => {
@@ -375,7 +393,7 @@ class App extends Component {
       return { l, v, pct: sum ? Math.round(v / sum * 100) : 0, onS: (e) => { const att = { ...this.state.att }; att[l] = +e.target.value; this.setState({ att }); } };
     });
     const bsN = st.buildStep + 1;
-    const bNextLbl = st.buildStep < 5 ? 'Continue' : 'Weave my mygorithm';
+    const bNextLbl = st.buildStep < 5 ? s.build.next : s.build.weave;
     const bNext = st.buildStep < 5 ? () => this.setState({ buildStep: st.buildStep + 1 }) : () => this.weave();
     const bLocked = st.buildStep === 0 && !st.picks.role.length;
     let meVals = { meOn: false, cgName: '', cgLine: '', atName: '', atLine: '', ltName: '', ltLine: '', meDate: '', meCounts: '' };
@@ -385,65 +403,66 @@ class App extends Component {
       const cands = m.nodes.filter(n => n.type !== 'you').sort((a, b) => (deg[b.id] || 0) - (deg[a.id] || 0));
       const c = cands[0];
       const loose = m.nodes.filter(n => n.type !== 'you' && (deg[n.id] || 0) <= 1).length;
-      let atName = '—', atLine = 'Attention shares appear when you map roles.';
+      let atName = s.me.atNone, atLine = s.me.atNoneLine;
       const ae = Object.keys(m.att || {}).sort((a, b) => m.att[b] - m.att[a]);
       if (ae.length) {
         const top = ae[0]; const rn = m.nodes.find(n => n.type === 'role' && n.label === top);
         let gv = null; if (rn) m.edges.forEach(e => { if (e.from === rn.id && e.lbl === 'guided by' && !gv) { const vn = m.nodes.find(n => n.id === e.to); gv = vn ? vn.label : null; } });
-        atName = top + ' · ' + m.att[top] + '%';
-        atLine = gv ? ('Your biggest claim on attention, guided by ' + gv + '.') : 'Your biggest claim on attention. No value guides it yet — worth a thread?';
+        atName = s.me.atName(top, m.att[top]);
+        atLine = gv ? s.me.atLineG(gv) : s.me.atLineN;
       }
       meVals = {
         meOn: true,
         cgName: c ? c.label : '—',
-        cgLine: c ? ((deg[c.id] || 0) + ' threads route through it — your map’s center of gravity.') : '',
+        cgLine: c ? s.me.cgLine(deg[c.id] || 0) : '',
         atName, atLine,
-        ltName: loose === 0 ? 'None' : String(loose),
-        ltLine: loose === 0 ? 'Every entity holds at least two threads. Well woven.' : (loose === 1 ? 'One entity hangs by a single thread — underconnected, or just unexamined?' : loose + ' entities hang by a single thread — underconnected, or just unexamined?'),
-        meDate: 'Woven ' + new Date(m.ts).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }),
-        meCounts: m.nodes.length + ' entities · ' + m.edges.length + ' threads'
+        ltName: loose === 0 ? s.me.ltNone : String(loose),
+        ltLine: loose === 0 ? s.me.ltLine0 : (loose === 1 ? s.me.ltLine1 : s.me.ltLineN(loose)),
+        meDate: s.me.meDate(new Date(m.ts).toLocaleDateString(zh ? 'zh-CN' : undefined, { month: 'long', day: 'numeric' })),
+        meCounts: s.me.meCounts(m.nodes.length, m.edges.length)
       };
     }
     const meSelN = st.meSel && this.sims.me ? this.sims.me.nodes.find(n => n.id === st.meSel) : null;
     let meSelDeg = 0; if (meSelN && this.sims.me) this.sims.me.edges.forEach(e => { if (e.from === st.meSel || e.to === st.meSel) meSelDeg++; });
-    const verbs = VERBS.map(v => ({ t: v, bg: st.verb === v ? '#f5f5f7' : 'rgba(255,255,255,0.06)', fg: st.verb === v ? '#08080d' : 'rgba(255,255,255,0.7)', onC: () => this.setState({ verb: v }) }));
+    const verbs = VERBS.map(v => ({ t: this.verbL(v), bg: st.verb === v ? '#f5f5f7' : 'rgba(255,255,255,0.06)', fg: st.verb === v ? '#08080d' : 'rgba(255,255,255,0.7)', onC: () => this.setState({ verb: v }) }));
     return {
       rHome: r === 'home', rLearn: r === 'learn', rLesson: r === 'lesson', rPlay: r === 'play', rBuild: r === 'build', rMe: r === 'me', rCat: r === 'cat',
       navTabs,
       goHome: () => this.go('home'), goLearn: () => this.go('learn'), goLesson: () => this.go('lesson'), goPlay: () => this.go('play'), goBuild: () => this.go('build'), goBegin: () => this.go(st.me ? 'me' : 'build'), goCat: () => this.go('cat'),
+      langBtn: s.langBtn, toggleLang: () => this.toggleLang(), s,
       heroNodes: hero.nodes, heroEdges: hero.edges,
-      lsKicker: ls.k, lsTitle: ls.t, lsBody: ls.b, lsN: st.lessonStep + 1, lsDots,
+      lsKicker: zh ? ls.kz : ls.k, lsTitle: zh ? ls.tz : ls.t, lsBody: zh ? ls.bz : ls.b, lsN: st.lessonStep + 1, lsDots,
       lsContent: !lsQuiz, lsQuiz,
       lsBackOn: st.lessonStep > 0, lsBack: () => this.setLessonStep(st.lessonStep - 1),
-      lsNext: () => this.setLessonStep(st.lessonStep + 1), lsNextLbl: st.lessonStep === 5 ? 'Take the quiz' : 'Continue',
+      lsNext: () => this.setLessonStep(st.lessonStep + 1), lsNextLbl: st.lessonStep === 5 ? s.lesson.takeQuiz : s.lesson.next,
       lesNodes: les.nodes, lesEdges: les.edges, lesTags: les.tags,
       lesLegendOn: st.lessonStep >= 1, lesHint: st.lessonStep < 1,
-      lesLegend: [{ n: 'Person', c: '#f5f5f7' }, { n: 'Role', c: T.role.c }, { n: 'Habit', c: T.habit.c }, { n: 'Value', c: T.value.c }, { n: 'Goal', c: T.goal.c }],
-      q1Text: QUIZ[0].q, q2Text: QUIZ[1].q,
+      lesLegend: s.lesson.legend.map(g => ({ n: g[0], c: g[1] === 'you' ? '#f5f5f7' : T[g[1]].c })),
+      q1Text: zh ? QUIZ[0].qz : QUIZ[0].q, q2Text: zh ? QUIZ[1].qz : QUIZ[1].q,
       q1opts: qOpts(0, st.q1), q2opts: qOpts(1, st.q2),
       q1fbOn: st.q1 != null, q2fbOn: st.q2 != null,
-      q1fb: st.q1 == null ? '' : (st.q1 === QUIZ[0].a ? QUIZ[0].ok : QUIZ[0].no),
-      q2fb: st.q2 == null ? '' : (st.q2 === QUIZ[1].a ? QUIZ[1].ok : QUIZ[1].no),
+      q1fb: st.q1 == null ? '' : (st.q1 === QUIZ[0].a ? (zh ? QUIZ[0].okZh : QUIZ[0].ok) : (zh ? QUIZ[0].noZh : QUIZ[0].no)),
+      q2fb: st.q2 == null ? '' : (st.q2 === QUIZ[1].a ? (zh ? QUIZ[1].okZh : QUIZ[1].ok) : (zh ? QUIZ[1].noZh : QUIZ[1].no)),
       q1fbC: st.q1 === QUIZ[0].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
       q2fbC: st.q2 === QUIZ[1].a ? 'oklch(0.78 0.13 150)' : 'oklch(0.75 0.14 25)',
       quizDone, lessons,
       pgNodes: pg.nodes, pgEdges: pg.edges, pgLegend, pgPicker, catCards,
-      pgTitle: curCat ? curCat.name + '.' : 'Maya’s mygorithm.',
-      pgDesc: curCat ? (curCat.desc + ' Labels stay on — read the verbs.') : 'One knowledge worker, fully mapped. Click any node to read it; drag to rearrange; toggle kinds below.',
+      pgTitle: curCat ? curCat.name + '.' : s.play.mayaTitle,
+      pgDesc: curCat ? ((zh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
       pgLegendOn: st.pgId === 'maya', pgInfoOn: !!curCat,
-      pgInfo: curCat ? (curCat.n.length + ' entity types · ' + curCat.e.length + ' relationships · Official sample from the open-source Ontology Playground (MIT)') : '',
-      inspHint: curCat ? 'Click an entity type to read its properties and relationships.' : 'Click a node to read its properties and threads. Try Curiosity — see what it guides.',
+      pgInfo: curCat ? s.play.info(curCat.n.length, curCat.e.length) : '',
+      inspHint: curCat ? s.play.hintCat : s.play.hintMaya,
       inspDescOn: !!(selN && selN.desc), inspDesc: (selN && selN.desc) || '',
       inspOn: !!selN, inspOff: !selN,
-      inspName: selN ? selN.label : '', inspType: selN ? T[selN.type].s : '', inspC: selN ? T[selN.type].c : '#fff',
-      inspProps: selN ? Object.keys(selN.props || {}).map(k => ({ k, v: selN.props[k] })) : [],
+      inspName: selN ? ((zh && selN.zh) ? selN.zh : selN.label) : '', inspType: selN ? s.T[selN.type][1] : '', inspC: selN ? T[selN.type].c : '#fff',
+      inspProps: selN ? (p => Object.keys(p).map(k => ({ k, v: p[k] })))(((zh && selN.propsZh) ? selN.propsZh : selN.props) || {}) : [],
       inspLinks,
       bs0: st.buildStep === 0, bs1: st.buildStep === 1, bs2: st.buildStep === 2, bs3: st.buildStep === 3, bs4: st.buildStep === 4, bs5: st.buildStep === 5,
       bsN, bwPct: Math.round(bsN / 6 * 100),
       chipsRole: chip('role'), chipsValue: chip('value'), chipsHabit: chip('habit'), chipsSkill: chip('skill'), chipsPerson: chip('person'), chipsGoal: chip('goal'),
       inRole: inp('role'), inValue: inp('value'), inHabit: inp('habit'), inSkill: inp('skill'), inPerson: inp('person'), inGoal: inp('goal'),
       cntRole: cnt('role'), cntValue: cnt('value'), cntHabit: cnt('habit'), cntSkill: cnt('skill'),
-      invGroups, invTotal: invTotal + (invTotal === 1 ? ' entity' : ' entities'), invEmpty: invTotal === 0,
+      invGroups, invTotal: s.build.invTotal(invTotal), invEmpty: invTotal === 0,
       attRows,
       bBackOn: st.buildStep > 0, bBack: () => this.setState({ buildStep: st.buildStep - 1 }),
       bNext, bNextLbl, bNextO: bLocked ? 0.35 : 1, bNextPe: bLocked ? 'none' : 'auto',
@@ -451,12 +470,12 @@ class App extends Component {
       meNodes: me.nodes, meEdges: me.edges,
       connectOn: st.connect,
       toggleConnect: () => this.setState({ connect: !this.state.connect, linkFrom: null, meSel: null }),
-      cLbl: st.connect ? 'Cancel connect' : 'Connect nodes',
+      cLbl: st.connect ? s.me.connectOff : s.me.connect,
       cBg: st.connect ? '#f5f5f7' : 'transparent', cFg: st.connect ? '#08080d' : 'rgba(255,255,255,0.7)', cBc: st.connect ? 'transparent' : 'rgba(255,255,255,0.16)',
       verbs,
-      connectHint: st.connect ? (st.linkFrom ? 'Now pick a second node.' : 'Pick the first node on the map.') : '',
+      connectHint: st.connect ? (st.linkFrom ? s.me.hint2 : s.me.hint1) : '',
       meSelOn: !!meSelN, meSelName: meSelN ? meSelN.label : '', meSelC: meSelN ? T[meSelN.type].c : '#fff',
-      meSelMeta: meSelN ? (T[meSelN.type].s + ' · ' + meSelDeg + (meSelDeg === 1 ? ' thread' : ' threads')) : '',
+      meSelMeta: meSelN ? s.me.selMeta(s.T[meSelN.type][1], meSelDeg) : '',
       exportRdf: () => this.exportRdf(), coachPack: () => this.coachPack(), startOver: () => this.startOver(),
       toastOn: !!st.toast, toastText: st.toast
     };
@@ -466,6 +485,7 @@ class App extends Component {
 
   render() {
     const v = this.renderVals();
+    const s = v.s;
     const logo = html`<svg width="20" height="20" viewBox="0 0 20 20" style="display:block;"><line x1="5" y1="14" x2="10" y2="5" stroke="rgba(255,255,255,0.45)" stroke-width="1.4"></line><line x1="10" y1="5" x2="15" y2="13" stroke="rgba(255,255,255,0.45)" stroke-width="1.4"></line><circle cx="5" cy="14" r="3" fill="oklch(0.74 0.13 245)"></circle><circle cx="10" cy="5" r="3" fill="#f5f5f7"></circle><circle cx="15" cy="13" r="3" fill="oklch(0.74 0.13 305)"></circle></svg>`;
 
     return html`
@@ -478,7 +498,8 @@ class App extends Component {
   <div style="flex:1;"></div>
   <div class="nav-tabs" style="display:flex;align-items:center;gap:26px;">
    ${v.navTabs.map(t => html`<button class="navlink" onClick=${t.onC} style="background:none;border:none;font-family:inherit;font-size:14px;font-weight:500;color:${t.c};cursor:pointer;padding:6px 0;transition:color 0.2s;white-space:nowrap;">${t.l}</button>`)}
-   <button class="btn-white" onClick=${v.goBegin} style="background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:8px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Begin</button>
+   <button class="pill" onClick=${v.toggleLang} title="中文 / English" style="background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;">${v.langBtn}</button>
+   <button class="btn-white" onClick=${v.goBegin} style="background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:8px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.nav.begin}</button>
   </div>
  </div>
 </nav>
@@ -489,14 +510,14 @@ ${v.rHome && html`
   <div style="position:absolute;top:-240px;right:-140px;width:900px;height:700px;background:radial-gradient(closest-side, oklch(0.42 0.1 265 / 0.3), transparent 70%);filter:blur(30px);pointer-events:none;"></div>
   <div style="position:relative;max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:56px;align-items:center;width:100%;">
    <div style="display:flex;flex-direction:column;gap:22px;animation:rise 0.8s cubic-bezier(0.2,0.7,0.2,1) both;">
-    <div style="font-size:13px;font-weight:600;letter-spacing:0.24em;color:rgba(255,255,255,0.48);">MYGORITHM</div>
-    <h1 style="margin:0;font-size:clamp(48px,6vw,84px);font-weight:700;letter-spacing:-0.034em;line-height:1.02;color:#f5f5f7;">You are a system.<br /><span style="background:linear-gradient(95deg, oklch(0.78 0.15 250), oklch(0.8 0.14 315));-webkit-background-clip:text;background-clip:text;color:transparent;">Meet it.</span></h1>
-    <p style="margin:0;max-width:520px;font-size:19px;line-height:1.55;color:rgba(255,255,255,0.6);text-wrap:pretty;">Roles, values, habits, people, goals — and the threads between them. This is a mygorithm: a map of one particular human. Drag it around. Then build yours.</p>
+    <div style="font-size:13px;font-weight:600;letter-spacing:0.24em;color:rgba(255,255,255,0.48);">${s.hero.kicker}</div>
+    <h1 style="margin:0;font-size:clamp(48px,6vw,84px);font-weight:700;letter-spacing:-0.034em;line-height:1.02;color:#f5f5f7;">${s.hero.h1a}<br /><span style="background:linear-gradient(95deg, oklch(0.78 0.15 250), oklch(0.8 0.14 315));-webkit-background-clip:text;background-clip:text;color:transparent;">${s.hero.h1b}</span></h1>
+    <p style="margin:0;max-width:520px;font-size:19px;line-height:1.55;color:rgba(255,255,255,0.6);text-wrap:pretty;">${s.hero.p}</p>
     <div style="display:flex;align-items:center;gap:18px;margin-top:6px;flex-wrap:wrap;">
-     <button class="btn-primary" onClick=${v.goBegin} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:15px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.25s;">Begin your mygorithm</button>
-     <button class="btn-link" onClick=${v.goLesson} style="background:none;border:none;font-family:inherit;font-size:16px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:15px 6px;transition:color 0.2s;">What's an ontology? →</button>
+     <button class="btn-primary" onClick=${v.goBegin} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:15px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.25s;">${s.hero.cta}</button>
+     <button class="btn-link" onClick=${v.goLesson} style="background:none;border:none;font-family:inherit;font-size:16px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:15px 6px;transition:color 0.2s;">${s.hero.lesson}</button>
     </div>
-    <div style="font-size:13px;color:rgba(255,255,255,0.35);margin-top:2px;">Free · Open source · Stays on your device</div>
+    <div style="font-size:13px;color:rgba(255,255,255,0.35);margin-top:2px;">${s.hero.free}</div>
    </div>
    <div style="position:relative;border-radius:28px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);height:580px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);background-size:26px 26px;animation:fadein 1.2s both;">
     <svg viewBox="0 0 760 560" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;">
@@ -508,32 +529,28 @@ ${v.rHome && html`
        <text x=${n.x} y=${n.ly} text-anchor="middle" font-size="12.5" font-weight="500" fill="#ffffff" fill-opacity=${n.lo} stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;font-family:inherit;">${n.lbl}</text>
       </g>`)}
     </svg>
-    <div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:12.5px;color:rgba(255,255,255,0.35);pointer-events:none;">A mygorithm — go ahead, drag its nodes</div>
+    <div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:12.5px;color:rgba(255,255,255,0.35);pointer-events:none;">${s.hero.caption}</div>
    </div>
   </div>
  </section>
 
  <section style="padding:150px 28px 40px;">
   <div style="max-width:760px;margin:0 auto;text-align:center;display:flex;flex-direction:column;gap:18px;">
-   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">THE ORIGIN</div>
-   <h2 style="margin:0;font-size:clamp(36px,4.6vw,56px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;text-wrap:balance;">It started with cows.</h2>
-   <p style="margin:0;font-size:18.5px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">On farms run by smart collars, every cow carries a live model of itself — where it grazes, how it moves, what it needs next. The farmers call it a cowgorithm, and it quietly runs the herd. Which raises a question with some dignity at stake: if every cow gets a model of its own, why don't you?</p>
+   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.story.kicker}</div>
+   <h2 style="margin:0;font-size:clamp(36px,4.6vw,56px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;text-wrap:balance;">${s.story.h2}</h2>
+   <p style="margin:0;font-size:18.5px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">${s.story.p}</p>
   </div>
   <div style="max-width:880px;margin:56px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px;">
    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:30px 32px;text-align:left;">
-    <div style="font-size:20px;font-weight:700;letter-spacing:-0.01em;color:rgba(255,255,255,0.85);margin-bottom:18px;">cowgorithm</div>
+    <div style="font-size:20px;font-weight:700;letter-spacing:-0.01em;color:rgba(255,255,255,0.85);margin-bottom:18px;">${s.story.cow}</div>
     <div style="display:flex;flex-direction:column;gap:12px;font-size:16px;color:rgba(255,255,255,0.55);">
-     <div>Written by sensors</div>
-     <div>Owned by the farm</div>
-     <div>Optimized for the herd</div>
+     ${s.story.cowLines.map(l => html`<div>${l}</div>`)}
     </div>
    </div>
    <div style="background:linear-gradient(160deg, oklch(0.3 0.06 265 / 0.28), rgba(255,255,255,0.03));border:1px solid oklch(0.6 0.14 260 / 0.45);border-radius:24px;padding:30px 32px;text-align:left;">
-    <div style="font-size:20px;font-weight:700;letter-spacing:-0.01em;margin-bottom:18px;background:linear-gradient(95deg, oklch(0.8 0.14 250), oklch(0.82 0.13 315));-webkit-background-clip:text;background-clip:text;color:transparent;">mygorithm</div>
+    <div style="font-size:20px;font-weight:700;letter-spacing:-0.01em;margin-bottom:18px;background:linear-gradient(95deg, oklch(0.8 0.14 250), oklch(0.82 0.13 315));-webkit-background-clip:text;background-clip:text;color:transparent;">${s.story.my}</div>
     <div style="display:flex;flex-direction:column;gap:12px;font-size:16px;color:rgba(255,255,255,0.78);">
-     <div>Written by you</div>
-     <div>Owned by you</div>
-     <div>Optimized for a life you choose</div>
+     ${s.story.myLines.map(l => html`<div>${l}</div>`)}
     </div>
    </div>
   </div>
@@ -541,51 +558,51 @@ ${v.rHome && html`
 
  <section style="padding:130px 28px;">
   <div style="max-width:760px;margin:0 auto;text-align:center;display:flex;flex-direction:column;gap:18px;">
-   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">LESSON 01</div>
-   <h2 style="margin:0;font-size:clamp(36px,4.6vw,56px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;text-wrap:balance;">An ontology is a map of what exists.</h2>
-   <p style="margin:0;font-size:18.5px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">Things, sorted into kinds, joined by named relationships. It's how knowledge graphs think — and how you can think about yourself with the same rigor. The whole idea fits in six short steps.</p>
+   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.tease.kicker}</div>
+   <h2 style="margin:0;font-size:clamp(36px,4.6vw,56px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;text-wrap:balance;">${s.tease.h2}</h2>
+   <p style="margin:0;font-size:18.5px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">${s.tease.p}</p>
   </div>
   <div style="max-width:680px;margin:48px auto 0;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:36px 20px 28px;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:24px 24px;">
    <svg viewBox="0 0 640 132" style="width:100%;display:block;">
     <defs><marker id="ah-tease" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.45)"></path></marker></defs>
     <line x1="112" y1="58" x2="278" y2="58" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" marker-end="url(#ah-tease)"></line>
     <line x1="319" y1="58" x2="496" y2="58" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" marker-end="url(#ah-tease)"></line>
-    <text x="197" y="46" text-anchor="middle" font-size="11.5" fill="rgba(255,255,255,0.6)" font-style="italic">embodies</text>
-    <text x="409" y="46" text-anchor="middle" font-size="11.5" fill="rgba(255,255,255,0.6)" font-style="italic">guided by</text>
+    <text x="197" y="46" text-anchor="middle" font-size="11.5" fill="rgba(255,255,255,0.6)" font-style="italic">${s.tease.v1}</text>
+    <text x="409" y="46" text-anchor="middle" font-size="11.5" fill="rgba(255,255,255,0.6)" font-style="italic">${s.tease.v2}</text>
     <circle cx="90" cy="58" r="18" fill="#f5f5f7"></circle>
     <circle cx="302" cy="58" r="15" fill="oklch(0.74 0.13 245)"></circle>
     <circle cx="518" cy="58" r="13" fill="oklch(0.74 0.13 305)"></circle>
-    <text x="90" y="98" text-anchor="middle" font-size="13" font-weight="600" fill="rgba(255,255,255,0.85)">You</text>
-    <text x="302" y="98" text-anchor="middle" font-size="13" font-weight="500" fill="rgba(255,255,255,0.75)">Engineer</text>
-    <text x="518" y="98" text-anchor="middle" font-size="13" font-weight="500" fill="rgba(255,255,255,0.75)">Curiosity</text>
+    <text x="90" y="98" text-anchor="middle" font-size="13" font-weight="600" fill="rgba(255,255,255,0.85)">${s.tease.you}</text>
+    <text x="302" y="98" text-anchor="middle" font-size="13" font-weight="500" fill="rgba(255,255,255,0.75)">${s.tease.eng}</text>
+    <text x="518" y="98" text-anchor="middle" font-size="13" font-weight="500" fill="rgba(255,255,255,0.75)">${s.tease.cur}</text>
    </svg>
   </div>
   <div style="text-align:center;margin-top:36px;">
-   <button class="btn-link" onClick=${v.goLesson} style="background:none;border:none;font-family:inherit;font-size:16px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:10px 6px;transition:color 0.2s;">Take Lesson 01 · 6 minutes →</button>
+   <button class="btn-link" onClick=${v.goLesson} style="background:none;border:none;font-family:inherit;font-size:16px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:10px 6px;transition:color 0.2s;">${s.tease.cta}</button>
   </div>
  </section>
 
  <section style="padding:120px 28px;">
   <div style="max-width:1100px;margin:0 auto;">
-   <h2 style="margin:0 0 52px;text-align:center;font-size:clamp(34px,4.4vw,52px);font-weight:700;letter-spacing:-0.028em;line-height:1.06;text-wrap:balance;">Learn it. Play in it.<br />Then map yourself.</h2>
+   <h2 style="margin:0 0 52px;text-align:center;font-size:clamp(34px,4.4vw,52px);font-weight:700;letter-spacing:-0.028em;line-height:1.06;text-wrap:balance;">${s.cards.h2a}<br />${s.cards.h2b}</h2>
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px;">
     <div class="card-h" onClick=${v.goLearn} style="display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:32px;cursor:pointer;transition:all 0.25s;">
      <div style="font-size:13px;font-weight:600;color:oklch(0.72 0.14 255);font-variant-numeric:tabular-nums;">01</div>
-     <div style="font-size:22px;font-weight:700;letter-spacing:-0.015em;">Ontology School</div>
-     <p style="margin:0;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,0.55);">Six short lessons, from "what is a thing?" to designing a personal schema. No jargon required.</p>
-     <div style="margin-top:8px;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);">Start with Lesson 01 →</div>
+     <div style="font-size:22px;font-weight:700;letter-spacing:-0.015em;">${s.cards.c1t}</div>
+     <p style="margin:0;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,0.55);">${s.cards.c1p}</p>
+     <div style="margin-top:8px;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);">${s.cards.c1a}</div>
     </div>
     <div class="card-h" onClick=${v.goPlay} style="display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:32px;cursor:pointer;transition:all 0.25s;">
      <div style="font-size:13px;font-weight:600;color:oklch(0.72 0.14 255);font-variant-numeric:tabular-nums;">02</div>
-     <div style="font-size:22px;font-weight:700;letter-spacing:-0.015em;">The Playground</div>
-     <p style="margin:0;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,0.55);">Maya's personal map, plus the six official business ontologies from the catalogue — coffee chain to university. Click anything; break nothing.</p>
-     <div style="margin-top:8px;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);">Open the Playground →</div>
+     <div style="font-size:22px;font-weight:700;letter-spacing:-0.015em;">${s.cards.c2t}</div>
+     <p style="margin:0;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,0.55);">${s.cards.c2p}</p>
+     <div style="margin-top:8px;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);">${s.cards.c2a}</div>
     </div>
     <div class="card-h" onClick=${v.goBegin} style="display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:32px;cursor:pointer;transition:all 0.25s;">
      <div style="font-size:13px;font-weight:600;color:oklch(0.72 0.14 255);font-variant-numeric:tabular-nums;">03</div>
-     <div style="font-size:22px;font-weight:700;letter-spacing:-0.015em;">Your Mygorithm</div>
-     <p style="margin:0;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,0.55);">A guided build: seven kinds of thing, one honest map of you. Twenty minutes, kept on your device.</p>
-     <div style="margin-top:8px;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);">Begin the build →</div>
+     <div style="font-size:22px;font-weight:700;letter-spacing:-0.015em;">${s.cards.c3t}</div>
+     <p style="margin:0;font-size:15.5px;line-height:1.55;color:rgba(255,255,255,0.55);">${s.cards.c3p}</p>
+     <div style="margin-top:8px;font-size:14.5px;font-weight:600;color:oklch(0.74 0.14 252);">${s.cards.c3a}</div>
     </div>
    </div>
   </div>
@@ -594,9 +611,9 @@ ${v.rHome && html`
  <section style="padding:170px 28px;position:relative;overflow:hidden;">
   <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:900px;height:600px;background:radial-gradient(closest-side, oklch(0.35 0.09 300 / 0.22), transparent 70%);filter:blur(40px);pointer-events:none;"></div>
   <div style="position:relative;max-width:860px;margin:0 auto;text-align:center;display:flex;flex-direction:column;gap:26px;align-items:center;">
-   <h2 style="margin:0;font-size:clamp(40px,5.6vw,72px);font-weight:700;letter-spacing:-0.03em;line-height:1.04;text-wrap:balance;">AI will model you either way.<br /><span style="background:linear-gradient(95deg, oklch(0.78 0.15 250), oklch(0.8 0.14 315));-webkit-background-clip:text;background-clip:text;color:transparent;">Hold the pen.</span></h2>
-   <p style="margin:0;max-width:620px;font-size:19px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">Feeds model your attention. Recommenders model your taste. Employers model your output. None of them will show you the schema. The only model of you that answers to you is the one you write yourself.</p>
-   <button class="btn-primary" onClick=${v.goBegin} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:15px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.25s;">Begin your mygorithm</button>
+   <h2 style="margin:0;font-size:clamp(40px,5.6vw,72px);font-weight:700;letter-spacing:-0.03em;line-height:1.04;text-wrap:balance;">${s.cta.h2a}<br /><span style="background:linear-gradient(95deg, oklch(0.78 0.15 250), oklch(0.8 0.14 315));-webkit-background-clip:text;background-clip:text;color:transparent;">${s.cta.h2b}</span></h2>
+   <p style="margin:0;max-width:620px;font-size:19px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">${s.cta.p}</p>
+   <button class="btn-primary" onClick=${v.goBegin} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:15px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.25s;">${s.cta.btn}</button>
   </div>
  </section>
 
@@ -606,25 +623,25 @@ ${v.rHome && html`
     <div style="display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;letter-spacing:-0.02em;">
      ${logo}
      mygorithm</div>
-    <div style="font-size:13.5px;color:rgba(255,255,255,0.4);">Know thyself. This time, with a map.</div>
+    <div style="font-size:13.5px;color:rgba(255,255,255,0.4);">${s.footer.tag}</div>
    </div>
    <div style="display:flex;gap:64px;flex-wrap:wrap;">
     <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start;">
-     <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;color:rgba(255,255,255,0.35);">LEARN</div>
-     <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">Ontology School</button>
-     <button class="navlink" onClick=${v.goLesson} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">Lesson 01</button>
-     <button class="navlink" onClick=${v.goCat} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">Catalogue</button>
+     <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;color:rgba(255,255,255,0.35);">${s.footer.learn}</div>
+     <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l1}</button>
+     <button class="navlink" onClick=${v.goLesson} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l2}</button>
+     <button class="navlink" onClick=${v.goCat} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.l3}</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start;">
-     <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;color:rgba(255,255,255,0.35);">DO</div>
-     <button class="navlink" onClick=${v.goPlay} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">The Playground</button>
-     <button class="navlink" onClick=${v.goBegin} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">Your Mygorithm</button>
+     <div style="font-size:12px;font-weight:600;letter-spacing:0.12em;color:rgba(255,255,255,0.35);">${s.footer.doo}</div>
+     <button class="navlink" onClick=${v.goPlay} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.d1}</button>
+     <button class="navlink" onClick=${v.goBegin} style="background:none;border:none;padding:0;font-family:inherit;font-size:14px;color:rgba(255,255,255,0.55);cursor:pointer;">${s.footer.d2}</button>
     </div>
    </div>
   </div>
   <div style="max-width:1240px;margin:36px auto 0;padding-top:22px;border-top:1px solid rgba(255,255,255,0.06);display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;font-size:12.5px;color:rgba(255,255,255,0.35);">
-   <div>© 2026 mygorithm · mygorithm.com</div>
-   <div style="max-width:560px;text-align:right;">Built on Ontology Playground, Microsoft's MIT-licensed open source. mygorithm is an independent project, unaffiliated with Microsoft or Halter.</div>
+   <div>${s.footer.copy}</div>
+   <div style="max-width:560px;text-align:right;">${s.footer.msft}</div>
   </div>
  </footer>
 </div>`}
@@ -632,9 +649,9 @@ ${v.rHome && html`
 ${v.rLearn && html`
 <div style="min-height:100vh;padding:140px 28px 120px;">
  <div style="max-width:820px;margin:0 auto;animation:rise 0.6s both;">
-  <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">ONTOLOGY SCHOOL</div>
-  <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">Six lessons to fluency.</h2>
-  <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:620px;text-wrap:pretty;">Short, interactive, jargon-free — ontology from first principles to a working schema of your own. Lesson 01 is live; the rest are on the way.</p>
+  <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.learn.kicker}</div>
+  <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">${s.learn.h2}</h2>
+  <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:620px;text-wrap:pretty;">${s.learn.p}</p>
   <div style="display:flex;flex-direction:column;gap:12px;">
    ${v.lessons.map(L => html`
     <div class="row-h" onClick=${L.onC} style="display:flex;align-items:center;gap:24px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:20px;padding:22px 26px;opacity:${L.o};cursor:${L.cur};transition:all 0.25s;">
@@ -652,9 +669,9 @@ ${v.rLearn && html`
 ${v.rCat && html`
 <div style="min-height:100vh;padding:140px 28px 120px;">
  <div style="max-width:1180px;margin:0 auto;animation:rise 0.6s both;">
-  <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">CATALOGUE</div>
-  <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">Study the classics.</h2>
-  <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:660px;text-wrap:pretty;">The six official ontologies from Microsoft's open-source playground — the shapes that run coffee chains, shops, clinics, banks, factories, and universities. Read them like literature. Then notice: you are at least this interesting.</p>
+  <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.cat.kicker}</div>
+  <h2 style="margin:12px 0 14px;font-size:clamp(38px,5vw,58px);font-weight:700;letter-spacing:-0.03em;line-height:1.03;">${s.cat.h2}</h2>
+  <p style="margin:0 0 44px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:660px;text-wrap:pretty;">${s.cat.p}</p>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px;">
    ${v.catCards.map(c => html`
     <div class="card-h" onClick=${c.onC} style="display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:28px;cursor:pointer;transition:all 0.25s;">
@@ -669,11 +686,11 @@ ${v.rCat && html`
      </div>
      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;">
       <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${c.meta}</div>
-      <div style="font-size:13.5px;font-weight:600;color:oklch(0.74 0.14 252);white-space:nowrap;">Open →</div>
+      <div style="font-size:13.5px;font-weight:600;color:oklch(0.74 0.14 252);white-space:nowrap;">${s.cat.open}</div>
      </div>
     </div>`)}
   </div>
-  <div style="margin-top:36px;font-size:12.5px;color:rgba(255,255,255,0.35);max-width:660px;line-height:1.6;">The six official ontologies ship with Microsoft's Ontology Playground, reproduced here for study under its MIT license. Learn their grammar in the School — then apply it to the one system nobody else will map for you.</div>
+  <div style="margin-top:36px;font-size:12.5px;color:rgba(255,255,255,0.35);max-width:660px;line-height:1.6;">${s.cat.note}</div>
  </div>
 </div>`}
 
@@ -681,12 +698,12 @@ ${v.rLesson && html`
 <div style="min-height:100vh;padding:118px 28px 100px;">
  <div style="max-width:1240px;margin:0 auto;">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;">
-   <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:6px 0;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;">← Ontology School</button>
+   <button class="navlink" onClick=${v.goLearn} style="background:none;border:none;padding:6px 0;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;">${s.lesson.back}</button>
    <div style="display:flex;align-items:center;gap:14px;">
     <div style="display:flex;gap:6px;">
      ${v.lsDots.map(d => html`<div style="width:7px;height:7px;border-radius:50%;background:${d.bg};transition:background 0.3s;"></div>`)}
     </div>
-    <div style="font-size:13px;color:rgba(255,255,255,0.45);font-variant-numeric:tabular-nums;">Step ${v.lsN} of 7</div>
+    <div style="font-size:13px;color:rgba(255,255,255,0.45);font-variant-numeric:tabular-nums;">${s.lesson.step(v.lsN)}</div>
    </div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:52px;margin-top:34px;align-items:start;">
@@ -698,14 +715,14 @@ ${v.rLesson && html`
      ${v.lsBody.map(p => html`<p style="margin:0;font-size:17.5px;line-height:1.62;color:rgba(255,255,255,0.62);text-wrap:pretty;">${p}</p>`)}
      <div style="flex:1;"></div>
      <div style="display:flex;align-items:center;gap:16px;margin-top:8px;">
-      ${v.lsBackOn && html`<button class="navlink" onClick=${v.lsBack} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;padding:14px 4px;">← Back</button>`}
+      ${v.lsBackOn && html`<button class="navlink" onClick=${v.lsBack} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;padding:14px 4px;">${s.lesson.backBtn}</button>`}
       <button class="btn-primary-sm" onClick=${v.lsNext} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:14px 26px;font-family:inherit;font-size:15.5px;font-weight:600;cursor:pointer;transition:all 0.25s;">${v.lsNextLbl}</button>
      </div>
     </div>`}
     ${v.lsQuiz && html`
     <div style="display:flex;flex-direction:column;gap:22px;animation:fadein 0.45s both;">
-     <div style="font-size:13px;font-weight:600;letter-spacing:0.16em;color:oklch(0.72 0.14 255);">07 · CHECK</div>
-     <h2 style="margin:0;font-size:clamp(30px,3.6vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.08;">Two questions.</h2>
+     <div style="font-size:13px;font-weight:600;letter-spacing:0.16em;color:oklch(0.72 0.14 255);">${s.lesson.quizKicker}</div>
+     <h2 style="margin:0;font-size:clamp(30px,3.6vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.08;">${s.lesson.quizH2}</h2>
      <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:12px;">
       <div style="font-size:16.5px;font-weight:600;line-height:1.4;">${v.q1Text}</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -728,15 +745,15 @@ ${v.rLesson && html`
      </div>
      ${v.quizDone && html`
       <div style="background:linear-gradient(160deg, oklch(0.3 0.06 265 / 0.3), rgba(255,255,255,0.03));border:1px solid oklch(0.6 0.14 260 / 0.5);border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:12px;">
-       <div style="font-size:20px;font-weight:700;">Lesson 01 complete.</div>
-       <p style="margin:0;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.6);">You can now read a knowledge graph — including one of yourself. The next fluency is authorship.</p>
+       <div style="font-size:20px;font-weight:700;">${s.lesson.done}</div>
+       <p style="margin:0;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.6);">${s.lesson.doneP}</p>
        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px;">
-        <button class="btn-white" onClick=${v.goBuild} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:13px 24px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.25s;">Build your mygorithm</button>
-        <button class="btn-link" onClick=${v.goLearn} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:13px 4px;">Back to the School</button>
+        <button class="btn-white" onClick=${v.goBuild} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:13px 24px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:all 0.25s;">${s.lesson.doneBuild}</button>
+        <button class="btn-link" onClick=${v.goLearn} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:13px 4px;">${s.lesson.doneBack}</button>
        </div>
       </div>`}
      <div>
-      <button class="navlink" onClick=${v.lsBack} style="background:none;border:none;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.45);cursor:pointer;padding:6px 0;">← Back to step 06</button>
+      <button class="navlink" onClick=${v.lsBack} style="background:none;border:none;font-family:inherit;font-size:14px;font-weight:500;color:rgba(255,255,255,0.45);cursor:pointer;padding:6px 0;">${s.lesson.back06}</button>
      </div>
     </div>`}
    </div>
@@ -760,7 +777,7 @@ ${v.rLesson && html`
        <div style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:999px;padding:5px 12px;">
         <span style="width:8px;height:8px;border-radius:50%;background:${g.c};display:inline-block;"></span>${g.n}
        </div>`)}
-      ${v.lesHint && html`<div style="font-size:12.5px;color:rgba(255,255,255,0.4);">Five things from one ordinary Tuesday. Drag them around.</div>`}
+      ${v.lesHint && html`<div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${s.lesson.hint}</div>`}
      </div>
     </div>
    </div>
@@ -773,7 +790,7 @@ ${v.rPlay && html`
  <div style="max-width:1280px;margin:0 auto;animation:rise 0.6s both;">
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;">
    <div>
-    <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">PLAYGROUND</div>
+    <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.play.kicker}</div>
     <h2 style="margin:10px 0 8px;font-size:clamp(32px,4vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.05;">${v.pgTitle}</h2>
     <p style="margin:0;font-size:16px;line-height:1.5;color:rgba(255,255,255,0.55);max-width:540px;text-wrap:pretty;">${v.pgDesc}</p>
    </div>
@@ -817,7 +834,7 @@ ${v.rPlay && html`
         </div>`)}
       </div>
       <div style="height:1px;background:rgba(255,255,255,0.08);"></div>
-      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">THREADS</div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">${s.play.threads}</div>
       <div style="display:flex;flex-direction:column;gap:4px;">
        ${v.inspLinks.map(k => html`
         <button class="thread" onClick=${k.onC} style="display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;border-radius:10px;padding:7px 8px;font-family:inherit;font-size:13.5px;cursor:pointer;text-align:left;transition:background 0.2s;">
@@ -830,11 +847,11 @@ ${v.rPlay && html`
      </div>`}
     ${v.inspOff && html`
      <div style="display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center;text-align:center;padding:20px 6px;">
-      <div style="font-size:17px;font-weight:600;color:rgba(255,255,255,0.7);">Nothing selected.</div>
+      <div style="font-size:17px;font-weight:600;color:rgba(255,255,255,0.7);">${s.play.nothing}</div>
       <p style="margin:0;font-size:14px;line-height:1.55;color:rgba(255,255,255,0.45);">${v.inspHint}</p>
      </div>`}
     <div style="height:1px;background:rgba(255,255,255,0.08);"></div>
-    <button class="btn-ghost" onClick=${v.goBuild} style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.85);border-radius:14px;padding:13px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;">Map yourself instead →</button>
+    <button class="btn-ghost" onClick=${v.goBuild} style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.85);border-radius:14px;padding:13px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.play.mapMe}</button>
    </div>
   </div>
  </div>
@@ -844,8 +861,8 @@ ${v.rBuild && html`
 <div style="min-height:100vh;padding:118px 28px 100px;">
  <div style="max-width:1120px;margin:0 auto;">
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap;">
-   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">YOUR MYGORITHM</div>
-   <div style="font-size:13px;color:rgba(255,255,255,0.45);font-variant-numeric:tabular-nums;">Step ${v.bsN} of 6</div>
+   <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.build.kicker}</div>
+   <div style="font-size:13px;color:rgba(255,255,255,0.45);font-variant-numeric:tabular-nums;">${s.build.step(v.bsN)}</div>
   </div>
   <div style="height:3px;border-radius:2px;background:rgba(255,255,255,0.08);margin-top:14px;overflow:hidden;">
    <div style="height:100%;border-radius:2px;background:linear-gradient(90deg, oklch(0.72 0.15 250), oklch(0.75 0.14 315));width:${v.bwPct}%;transition:width 0.4s cubic-bezier(0.2,0.7,0.2,1);"></div>
@@ -854,87 +871,87 @@ ${v.rBuild && html`
    <div>
     ${v.bs0 && html`
      <div style="display:flex;flex-direction:column;gap:18px;animation:fadein 0.4s both;">
-      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">Who are you, plural?</h2>
-      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">The roles you actually live — not the ones on your business card. Three to five is plenty.</p>
+      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">${s.build.s0h}</h2>
+      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">${s.build.s0p}</p>
       <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;">
        ${v.chipsRole.map(c => html`<button class="chip" onClick=${c.onT} style="background:${c.bg};color:${c.fg};border:1px solid ${c.bc};border-radius:999px;padding:10px 18px;font-family:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:all 0.18s;">${c.t}</button>`)}
       </div>
       <div style="display:flex;gap:10px;max-width:460px;margin-top:6px;">
-       <input class="input" value=${v.inRole.v} onInput=${v.inRole.onI} onKeyDown=${v.inRole.onK} placeholder="Add your own — Gardener, Coach…" style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
-       <button class="btn-add" onClick=${v.inRole.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Add</button>
+       <input class="input" value=${v.inRole.v} onInput=${v.inRole.onI} onKeyDown=${v.inRole.onK} placeholder=${s.build.s0ph} style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
+       <button class="btn-add" onClick=${v.inRole.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.build.add}</button>
       </div>
       <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${v.cntRole}</div>
      </div>`}
     ${v.bs1 && html`
      <div style="display:flex;flex-direction:column;gap:18px;animation:fadein 0.4s both;">
-      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">What won't you trade?</h2>
-      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">Values are the constraints you keep when they're inconvenient. Up to four.</p>
+      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">${s.build.s1h}</h2>
+      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">${s.build.s1p}</p>
       <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;">
        ${v.chipsValue.map(c => html`<button class="chip" onClick=${c.onT} style="background:${c.bg};color:${c.fg};border:1px solid ${c.bc};border-radius:999px;padding:10px 18px;font-family:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:all 0.18s;">${c.t}</button>`)}
       </div>
       <div style="display:flex;gap:10px;max-width:460px;margin-top:6px;">
-       <input class="input" value=${v.inValue.v} onInput=${v.inValue.onI} onKeyDown=${v.inValue.onK} placeholder="Add your own — Generosity…" style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
-       <button class="btn-add" onClick=${v.inValue.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Add</button>
+       <input class="input" value=${v.inValue.v} onInput=${v.inValue.onI} onKeyDown=${v.inValue.onK} placeholder=${s.build.s1ph} style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
+       <button class="btn-add" onClick=${v.inValue.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.build.add}</button>
       </div>
       <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${v.cntValue}</div>
      </div>`}
     ${v.bs2 && html`
      <div style="display:flex;flex-direction:column;gap:18px;animation:fadein 0.4s both;">
-      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">What do you repeat?</h2>
-      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">The routines that hold your weeks together — or should.</p>
+      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">${s.build.s2h}</h2>
+      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">${s.build.s2p}</p>
       <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;">
        ${v.chipsHabit.map(c => html`<button class="chip" onClick=${c.onT} style="background:${c.bg};color:${c.fg};border:1px solid ${c.bc};border-radius:999px;padding:10px 18px;font-family:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:all 0.18s;">${c.t}</button>`)}
       </div>
       <div style="display:flex;gap:10px;max-width:460px;margin-top:6px;">
-       <input class="input" value=${v.inHabit.v} onInput=${v.inHabit.onI} onKeyDown=${v.inHabit.onK} placeholder="Add your own — Evening pages…" style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
-       <button class="btn-add" onClick=${v.inHabit.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Add</button>
+       <input class="input" value=${v.inHabit.v} onInput=${v.inHabit.onI} onKeyDown=${v.inHabit.onK} placeholder=${s.build.s2ph} style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
+       <button class="btn-add" onClick=${v.inHabit.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.build.add}</button>
       </div>
       <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${v.cntHabit}</div>
      </div>`}
     ${v.bs3 && html`
      <div style="display:flex;flex-direction:column;gap:18px;animation:fadein 0.4s both;">
-      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">What would you bet on?</h2>
-      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">The crafts you trust your hands with — including the ones AI hasn't met yet.</p>
+      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">${s.build.s3h}</h2>
+      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">${s.build.s3p}</p>
       <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;">
        ${v.chipsSkill.map(c => html`<button class="chip" onClick=${c.onT} style="background:${c.bg};color:${c.fg};border:1px solid ${c.bc};border-radius:999px;padding:10px 18px;font-family:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:all 0.18s;">${c.t}</button>`)}
       </div>
       <div style="display:flex;gap:10px;max-width:460px;margin-top:6px;">
-       <input class="input" value=${v.inSkill.v} onInput=${v.inSkill.onI} onKeyDown=${v.inSkill.onK} placeholder="Add your own — Public speaking…" style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
-       <button class="btn-add" onClick=${v.inSkill.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Add</button>
+       <input class="input" value=${v.inSkill.v} onInput=${v.inSkill.onI} onKeyDown=${v.inSkill.onK} placeholder=${s.build.s3ph} style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
+       <button class="btn-add" onClick=${v.inSkill.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.build.add}</button>
       </div>
       <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${v.cntSkill}</div>
      </div>`}
     ${v.bs4 && html`
      <div style="display:flex;flex-direction:column;gap:26px;animation:fadein 0.4s both;">
       <div style="display:flex;flex-direction:column;gap:10px;">
-       <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">Who — and what — pulls you forward?</h2>
-       <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">The people you share roles with, and the goals with your name on them.</p>
+       <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">${s.build.s4h}</h2>
+       <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">${s.build.s4p}</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
-       <div style="font-size:12px;font-weight:600;letter-spacing:0.14em;color:oklch(0.78 0.12 350);">PEOPLE</div>
+       <div style="font-size:12px;font-weight:600;letter-spacing:0.14em;color:oklch(0.78 0.12 350);">${s.build.people}</div>
        <div style="display:flex;flex-wrap:wrap;gap:9px;">
         ${v.chipsPerson.map(c => html`<button class="chip" onClick=${c.onT} style="background:${c.bg};color:${c.fg};border:1px solid ${c.bc};border-radius:999px;padding:10px 18px;font-family:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:all 0.18s;">${c.t}</button>`)}
        </div>
        <div style="display:flex;gap:10px;max-width:460px;">
-        <input class="input" value=${v.inPerson.v} onInput=${v.inPerson.onI} onKeyDown=${v.inPerson.onK} placeholder="Add your own — Ana, the running club…" style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
-        <button class="btn-add" onClick=${v.inPerson.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Add</button>
+        <input class="input" value=${v.inPerson.v} onInput=${v.inPerson.onI} onKeyDown=${v.inPerson.onK} placeholder=${s.build.s4php} style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
+        <button class="btn-add" onClick=${v.inPerson.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.build.add}</button>
        </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
-       <div style="font-size:12px;font-weight:600;letter-spacing:0.14em;color:oklch(0.8 0.12 80);">GOALS</div>
+       <div style="font-size:12px;font-weight:600;letter-spacing:0.14em;color:oklch(0.8 0.12 80);">${s.build.goals}</div>
        <div style="display:flex;flex-wrap:wrap;gap:9px;">
         ${v.chipsGoal.map(c => html`<button class="chip" onClick=${c.onT} style="background:${c.bg};color:${c.fg};border:1px solid ${c.bc};border-radius:999px;padding:10px 18px;font-family:inherit;font-size:14.5px;font-weight:500;cursor:pointer;transition:all 0.18s;">${c.t}</button>`)}
        </div>
        <div style="display:flex;gap:10px;max-width:460px;">
-        <input class="input" value=${v.inGoal.v} onInput=${v.inGoal.onI} onKeyDown=${v.inGoal.onK} placeholder="Add your own — Move abroad…" style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
-        <button class="btn-add" onClick=${v.inGoal.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">Add</button>
+        <input class="input" value=${v.inGoal.v} onInput=${v.inGoal.onI} onKeyDown=${v.inGoal.onK} placeholder=${s.build.s4phg} style="flex:1;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f5f5f7;font-family:inherit;font-size:14.5px;outline:none;" />
+        <button class="btn-add" onClick=${v.inGoal.onA} style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);color:rgba(255,255,255,0.85);border-radius:12px;padding:12px 20px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.build.add}</button>
        </div>
       </div>
      </div>`}
     ${v.bs5 && html`
      <div style="display:flex;flex-direction:column;gap:18px;animation:fadein 0.4s both;">
-      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">Where does the week actually go?</h2>
-      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">Slide honestly. The gap between attention and values is the most useful thing this map will show you.</p>
+      <h2 style="margin:0;font-size:clamp(30px,4vw,42px);font-weight:700;letter-spacing:-0.025em;line-height:1.06;">${s.build.s5h}</h2>
+      <p style="margin:0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,0.55);max-width:560px;text-wrap:pretty;">${s.build.s5p}</p>
       <div style="display:flex;flex-direction:column;gap:20px;margin-top:14px;max-width:560px;">
        ${v.attRows.map(a => html`
         <div style="display:grid;grid-template-columns:140px 1fr 56px;gap:16px;align-items:center;">
@@ -943,16 +960,16 @@ ${v.rBuild && html`
          <div style="font-size:14px;color:rgba(255,255,255,0.7);font-variant-numeric:tabular-nums;text-align:right;">${a.pct}%</div>
         </div>`)}
       </div>
-      <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">Shares normalize to 100% of the attention you're mapping.</div>
+      <div style="font-size:12.5px;color:rgba(255,255,255,0.4);">${s.build.s5note}</div>
      </div>`}
     <div style="display:flex;align-items:center;gap:16px;margin-top:36px;">
-     ${v.bBackOn && html`<button class="navlink" onClick=${v.bBack} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;padding:14px 4px;">← Back</button>`}
+     ${v.bBackOn && html`<button class="navlink" onClick=${v.bBack} style="background:none;border:none;font-family:inherit;font-size:15px;font-weight:500;color:rgba(255,255,255,0.5);cursor:pointer;padding:14px 4px;">${s.build.back}</button>`}
      <button class="btn-primary-sm" onClick=${v.bNext} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:14px 28px;font-family:inherit;font-size:15.5px;font-weight:600;cursor:pointer;transition:all 0.25s;opacity:${v.bNextO};pointer-events:${v.bNextPe};">${v.bNextLbl}</button>
     </div>
    </div>
    <div class="build-side" style="position:sticky;top:96px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:6px;">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">
-     <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">YOUR ENTITIES</div>
+     <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">${s.build.inv}</div>
      <div style="font-size:12px;color:rgba(255,255,255,0.45);font-variant-numeric:tabular-nums;">${v.invTotal}</div>
     </div>
     ${v.invGroups.map(g => html`
@@ -964,8 +981,8 @@ ${v.rBuild && html`
        ${g.items.map(it => html`<span style="font-size:12.5px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:4px 10px;color:rgba(255,255,255,0.75);">${it}</span>`)}
       </div>
      </div>`)}
-    ${v.invEmpty && html`<div style="font-size:13px;color:rgba(255,255,255,0.4);line-height:1.5;margin-top:10px;">Picks land here as you go — the raw material of your map.</div>`}
-    <div style="font-size:12px;color:rgba(255,255,255,0.35);margin-top:18px;">Nothing leaves your browser.</div>
+    ${v.invEmpty && html`<div style="font-size:13px;color:rgba(255,255,255,0.4);line-height:1.5;margin-top:10px;">${s.build.invEmpty}</div>`}
+    <div style="font-size:12px;color:rgba(255,255,255,0.35);margin-top:18px;">${s.build.invNote}</div>
    </div>
   </div>
  </div>
@@ -976,48 +993,48 @@ ${v.rMe && html`
  <div style="max-width:1280px;margin:0 auto;">
   ${v.meOff && html`
    <div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;padding:90px 0;animation:rise 0.6s both;">
-    <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">YOUR MYGORITHM</div>
-    <h2 style="margin:0;font-size:clamp(38px,5vw,60px);font-weight:700;letter-spacing:-0.03em;line-height:1.04;">No map yet.</h2>
-    <p style="margin:0;max-width:520px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);text-wrap:pretty;">Twenty minutes, seven kinds of thing, one honest map of you — built here, kept here.</p>
+    <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.me.kicker}</div>
+    <h2 style="margin:0;font-size:clamp(38px,5vw,60px);font-weight:700;letter-spacing:-0.03em;line-height:1.04;">${s.me.emptyH2}</h2>
+    <p style="margin:0;max-width:520px;font-size:18px;line-height:1.55;color:rgba(255,255,255,0.55);text-wrap:pretty;">${s.me.emptyP}</p>
     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
-     <button class="btn-primary" onClick=${v.goBuild} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:15px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.25s;">Begin the guided build</button>
-     <button class="btn-link" onClick=${v.goLesson} style="background:none;border:none;font-family:inherit;font-size:16px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:15px 6px;">Start with Lesson 01 instead</button>
+     <button class="btn-primary" onClick=${v.goBuild} style="display:inline-flex;align-items:center;gap:8px;background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:15px 28px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:all 0.25s;">${s.me.emptyCta}</button>
+     <button class="btn-link" onClick=${v.goLesson} style="background:none;border:none;font-family:inherit;font-size:16px;font-weight:500;color:oklch(0.74 0.14 252);cursor:pointer;padding:15px 6px;">${s.me.emptyAlt}</button>
     </div>
    </div>`}
   ${v.meOn && html`
    <div style="animation:rise 0.6s both;">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:20px;">
      <div>
-      <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">YOUR MYGORITHM</div>
-      <h2 style="margin:10px 0 8px;font-size:clamp(32px,4vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.05;">Here you are.</h2>
+      <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.me.kicker}</div>
+      <h2 style="margin:10px 0 8px;font-size:clamp(32px,4vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.05;">${s.me.h2}</h2>
       <div style="font-size:14px;color:rgba(255,255,255,0.45);">${v.meDate} · ${v.meCounts}</div>
      </div>
      <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <button onClick=${v.toggleConnect} style="background:${v.cBg};color:${v.cFg};border:1px solid ${v.cBc};border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">${v.cLbl}</button>
-      <button class="btn-outline" onClick=${v.coachPack} style="background:none;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">Coach Pack</button>
-      <button class="btn-outline" onClick=${v.exportRdf} style="background:none;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">Export RDF</button>
-      <button class="btn-danger" onClick=${v.startOver} style="background:none;color:oklch(0.72 0.15 25);border:1px solid oklch(0.72 0.15 25 / 0.35);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">Start over</button>
+      <button class="btn-outline" onClick=${v.coachPack} style="background:none;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.me.coach}</button>
+      <button class="btn-outline" onClick=${v.exportRdf} style="background:none;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.me.rdf}</button>
+      <button class="btn-danger" onClick=${v.startOver} style="background:none;color:oklch(0.72 0.15 25);border:1px solid oklch(0.72 0.15 25 / 0.35);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.me.over}</button>
      </div>
     </div>
     ${v.connectOn && html`
      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px;">
-      <div style="font-size:12.5px;color:rgba(255,255,255,0.45);">Thread verb:</div>
+      <div style="font-size:12.5px;color:rgba(255,255,255,0.45);">${s.me.verb}</div>
       ${v.verbs.map(vb => html`<button onClick=${vb.onC} style="background:${vb.bg};color:${vb.fg};border:none;border-radius:999px;padding:7px 14px;font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:all 0.2s;">${vb.t}</button>`)}
       <div style="font-size:12.5px;color:oklch(0.74 0.14 252);">${v.connectHint}</div>
      </div>`}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:26px;">
      <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:20px;padding:22px 24px;display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">CENTER OF GRAVITY</div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">${s.me.cg}</div>
       <div style="font-size:23px;font-weight:700;letter-spacing:-0.015em;">${v.cgName}</div>
       <div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.5);">${v.cgLine}</div>
      </div>
      <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:20px;padding:22px 24px;display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">ATTENTION</div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">${s.me.at}</div>
       <div style="font-size:23px;font-weight:700;letter-spacing:-0.015em;">${v.atName}</div>
       <div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.5);">${v.atLine}</div>
      </div>
      <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:20px;padding:22px 24px;display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">LOOSE THREADS</div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:0.14em;color:rgba(255,255,255,0.35);">${s.me.lt}</div>
       <div style="font-size:23px;font-weight:700;letter-spacing:-0.015em;">${v.ltName}</div>
       <div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.5);">${v.ltLine}</div>
      </div>
@@ -1043,8 +1060,8 @@ ${v.rMe && html`
       </div>`}
     </div>
     <div style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:12.5px;color:rgba(255,255,255,0.35);">
-     <div>Stored only on this device — export anytime.</div>
-     <div>Add threads with Connect; drag nodes to rearrange.</div>
+     <div>${s.me.note1}</div>
+     <div>${s.me.note2}</div>
     </div>
    </div>`}
  </div>
