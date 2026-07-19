@@ -6,6 +6,7 @@
 
 import { html, render, Component } from './vendor/preact-htm.module.js';
 import { T, VERBS, PAL, CATS, SUG, LSTEPS, LESSONS, QUIZ, MAYA, HERO, LES, LESTAGS } from './data.js';
+import { buildCoachPack } from './coachpack.js';
 
 const ROUTES = ['home','learn','cat','lesson','play','build','me'];
 const routeFromHash = () => {
@@ -261,6 +262,15 @@ class App extends Component {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     this.notify('mygorithm.rdf — the same RDF the open-source playground speaks.');
   }
+  coachPack() {
+    const m = this.state.me; if (!m) return;
+    const md = buildCoachPack(m);
+    const blob = new Blob([md], { type: 'text/markdown' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'mygorithm-coach-pack.md'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const done = ok => this.notify(ok ? 'Coach Pack copied + downloaded — paste it to any agent.' : 'Coach Pack downloaded — paste it to any agent.');
+    try { navigator.clipboard.writeText(md).then(() => done(true), () => done(false)); } catch (err) { done(false); }
+  }
   startOver() {
     if (!window.confirm('Erase your mygorithm and start again?')) return;
     try { localStorage.removeItem('mygorithm.v1'); } catch (err) {}
@@ -447,7 +457,7 @@ class App extends Component {
       connectHint: st.connect ? (st.linkFrom ? 'Now pick a second node.' : 'Pick the first node on the map.') : '',
       meSelOn: !!meSelN, meSelName: meSelN ? meSelN.label : '', meSelC: meSelN ? T[meSelN.type].c : '#fff',
       meSelMeta: meSelN ? (T[meSelN.type].s + ' · ' + meSelDeg + (meSelDeg === 1 ? ' thread' : ' threads')) : '',
-      exportRdf: () => this.exportRdf(), startOver: () => this.startOver(),
+      exportRdf: () => this.exportRdf(), coachPack: () => this.coachPack(), startOver: () => this.startOver(),
       toastOn: !!st.toast, toastText: st.toast
     };
   }
@@ -984,6 +994,7 @@ ${v.rMe && html`
      </div>
      <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <button onClick=${v.toggleConnect} style="background:${v.cBg};color:${v.cFg};border:1px solid ${v.cBc};border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">${v.cLbl}</button>
+      <button class="btn-outline" onClick=${v.coachPack} style="background:none;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">Coach Pack</button>
       <button class="btn-outline" onClick=${v.exportRdf} style="background:none;color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.16);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">Export RDF</button>
       <button class="btn-danger" onClick=${v.startOver} style="background:none;color:oklch(0.72 0.15 25);border:1px solid oklch(0.72 0.15 25 / 0.35);border-radius:999px;padding:9px 18px;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all 0.2s;">Start over</button>
      </div>

@@ -6,7 +6,10 @@ Personal-ontology site: learn ontology from first principles (Ontology School), 
 **Maya's personal map plus the six official sample ontologies from Microsoft's MIT-licensed
 Ontology Playground** (Fourth Coffee, E-Commerce, Healthcare, Banking & Finance, Smart
 Manufacturing, University) in a fully interactive playground, then build your own mygorithm —
-kept in localStorage, exportable as RDF/OWL.
+kept in localStorage, exportable as RDF/OWL, and hand-off-able to any AI coach via
+**Coach Pack** ([site/coachpack.js](site/coachpack.js)): one markdown artifact carrying the
+map, computed diagnostics, and the coaching protocol, so any agent — Claude, a local model,
+a coaching bot — is a valid coaching runtime. The protocol travels with the data.
 
 Implemented from the Claude Design project **"Mygorithm Frontend Design"**
 (`design/Mygorithm.dc.html`, kept for reference). Hero = the **living graph** variant
