@@ -1,0 +1,7 @@
+# CF Pages default gives .js/.css max-age=14400 (4h), which leaves returning
+# visitors on a stale app (with a fresh index.html) after each deploy.
+# Force revalidation — etags make this a cheap 304 per file.
+/*.js
+  Cache-Control: public, max-age=0, must-revalidate
+/*.css
+  Cache-Control: public, max-age=0, must-revalidate
