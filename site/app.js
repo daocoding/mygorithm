@@ -12,6 +12,10 @@ import { CATALOG } from './gen/catalog-index.js';
 import { COURSES } from './gen/learn.js';
 import { renderMarkdown } from './markdown.js';
 
+// Build stamps app.js as app.js?v=HASH; runtime data fetches reuse that same
+// version so a deploy can never mix a new app with cached old data.
+const ASSET_V = (() => { try { return new URL(import.meta.url).search || ''; } catch (err) { return ''; } })();
+
 // The four advanced official entries read as labs, not classics — grouped
 // apart so the picker stays scannable at 27 maps.
 const LAB_SLUGS = ['fibo-loans', 'fibo-risk', 'iq-lab-retail', 'zava-grove-to-shelf'];
@@ -219,7 +223,7 @@ class App extends Component {
     const k = this.pgKey(slug, step);
     if (this.sims[k]) { this.sims[k].alpha = Math.max(this.sims[k].alpha, 0.6); return Promise.resolve(); }
     if (this.onto[slug]) { this.sims[k] = this.buildCatSim(slug, step); return Promise.resolve(); }
-    return fetch('./gen/onto/' + slug + '.json')
+    return fetch('./gen/onto/' + slug + '.json' + ASSET_V)
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(j => { this.onto[slug] = j; this.sims[k] = this.buildCatSim(slug, step); this.forceUpdate(); })
       .catch(err => { console.warn('ontology load failed', slug, err); this.notify(this.S().pg.none); });
@@ -249,7 +253,7 @@ class App extends Component {
     const key = a.file;
     if (this.mdCache[key]) { this.setState({ mdHtml: this.mdCache[key], mdLoading: false }); return; }
     this.setState({ mdHtml: '', mdLoading: true });
-    fetch('./' + a.file)
+    fetch('./' + a.file + ASSET_V)
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(txt => { const h = renderMarkdown(txt); this.mdCache[key] = h; this.setState({ mdHtml: h, mdLoading: false }); })
       .catch(err => { console.warn('module load failed', key, err); this.setState({ mdHtml: '', mdLoading: false }); });
