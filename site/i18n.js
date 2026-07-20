@@ -147,6 +147,7 @@ export const STR = {
       stepHint: 'Watch it get built — each step adds entities and relationships.',
       byAuthor: (a) => 'Contributed by ' + a,
       rdfLink: 'View source RDF ↗',
+      relayout: 'Untangle again ↺',
       count: (n) => n + ' maps',
       officialNote: 'Official samples and community contributions from Microsoft’s open-source Ontology Playground (MIT). Schemas are shown in their original English.'
     },
@@ -296,6 +297,7 @@ export const STR = {
       stepHint: '看着它一步步建成——每一步都会加入新的实体与关系。',
       byAuthor: (a) => '贡献者：' + a,
       rdfLink: '查看源 RDF ↗',
+      relayout: '重新排布 ↺',
       count: (n) => n + ' 张地图',
       officialNote: '来自微软开源 Ontology Playground（MIT）的官方样本与社区贡献。模式按原文以英文呈现。'
     },

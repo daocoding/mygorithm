@@ -85,6 +85,84 @@ class App extends Component {
     nodes.forEach(n => { n.lw = this.labelW(n); });
     return Object.assign({ nodes, edges: eds.map(e => Object.assign({}, e)), w, h, alpha: 1 }, tune || {});
   }
+  // Stress majorization (Kamada-Kawai style): place nodes so screen distance
+  // tracks graph distance. Chains stretch into arcs, hubs open into stars,
+  // separate concerns drift apart — the structure a person would draw by hand.
+  // BFS-radial seeding handled hub-stars but tangled long chains (the
+  // Starbucks ladder taught us that); this is the general primitive.
+  stressLayout(nodes, eds, w, h, rng) {
+    const n = nodes.length; if (n < 2) return;
+    const idx = {}; nodes.forEach((nd, i) => { idx[nd.id] = i; });
+    const adj = Array.from({ length: n }, () => []);
+    eds.forEach(e => {
+      if (e.from === e.to) return;
+      const a = idx[e.from], b = idx[e.to]; if (a == null || b == null) return;
+      adj[a].push(b); adj[b].push(a);
+    });
+    const D = Array.from({ length: n }, () => new Array(n).fill(-1));
+    for (let s = 0; s < n; s++) {
+      const q = [s]; D[s][s] = 0;
+      for (let qi = 0; qi < q.length; qi++) for (const v of adj[q[qi]]) if (D[s][v] < 0) { D[s][v] = D[s][q[qi]] + 1; q.push(v); }
+    }
+    const comp = new Array(n).fill(-1); let nc = 0;
+    for (let i = 0; i < n; i++) if (comp[i] < 0) {
+      const q = [i]; comp[i] = nc;
+      for (let qi = 0; qi < q.length; qi++) for (const v of adj[q[qi]]) if (comp[v] < 0) { comp[v] = nc; q.push(v); }
+      nc++;
+    }
+    let diam = 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (D[i][j] > diam) diam = D[i][j];
+    const L = Math.min(w, h) * 0.82 / Math.max(2, diam);
+    const X = new Array(n), Y = new Array(n);
+    for (let i = 0; i < n; i++) { X[i] = w / 2 + (rng() - 0.5) * w * 0.6; Y[i] = h / 2 + (rng() - 0.5) * h * 0.6; }
+    for (let it = 0; it < 140; it++) {
+      for (let i = 0; i < n; i++) {
+        let sx = 0, sy = 0, sw = 0;
+        for (let j = 0; j < n; j++) {
+          if (i === j || comp[i] !== comp[j] || D[i][j] <= 0) continue;
+          const wij = 1 / (D[i][j] * D[i][j]);
+          const dij = D[i][j] * L;
+          let dx = X[i] - X[j], dy = Y[i] - Y[j];
+          const dist = Math.hypot(dx, dy) || 1e-4;
+          sx += wij * (X[j] + dij * dx / dist); sy += wij * (Y[j] + dij * dy / dist); sw += wij;
+        }
+        if (sw > 0) { X[i] = sx / sw; Y[i] = sy / sw; }
+      }
+    }
+    // Pack disconnected components in a row, then fit everything to the world.
+    if (nc > 1) {
+      const boxes = Array.from({ length: nc }, () => ({ minx: 1e9, maxx: -1e9, miny: 1e9, maxy: -1e9 }));
+      for (let i = 0; i < n; i++) { const b = boxes[comp[i]]; b.minx = Math.min(b.minx, X[i]); b.maxx = Math.max(b.maxx, X[i]); b.miny = Math.min(b.miny, Y[i]); b.maxy = Math.max(b.maxy, Y[i]); }
+      let ox = 0;
+      const shift = boxes.map(b => { const s = { dx: ox - b.minx, dy: -(b.miny + b.maxy) / 2 }; ox += (b.maxx - b.minx) + L * 1.2; return s; });
+      for (let i = 0; i < n; i++) { X[i] += shift[comp[i]].dx; Y[i] += shift[comp[i]].dy; }
+    }
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    for (let i = 0; i < n; i++) { minx = Math.min(minx, X[i]); maxx = Math.max(maxx, X[i]); miny = Math.min(miny, Y[i]); maxy = Math.max(maxy, Y[i]); }
+    const padX = 96, padY = 78;
+    const sc = Math.min((w - 2 * padX) / Math.max(1, maxx - minx), (h - 2 * padY) / Math.max(1, maxy - miny));
+    for (let i = 0; i < n; i++) {
+      nodes[i].x = w / 2 + (X[i] - (minx + maxx) / 2) * sc;
+      nodes[i].y = h / 2 + (Y[i] - (miny + maxy) / 2) * sc;
+      nodes[i].vx = 0; nodes[i].vy = 0;
+    }
+  }
+  // Hill-climb residual crossings out: try swapping node pairs, keep a swap
+  // only when the measured score improves. Forces can't escape a local
+  // minimum where two nodes sit on the wrong sides; a swap can.
+  swapRefine(s, tries, rng) {
+    let best = this.layoutScore(s);
+    const ns = s.nodes;
+    for (let t = 0; t < tries && best > 0; t++) {
+      const i = (rng() * ns.length) | 0, j = (rng() * ns.length) | 0;
+      if (i === j) continue;
+      const a = ns[i], b = ns[j];
+      const ax = a.x, ay = a.y; a.x = b.x; a.y = b.y; b.x = ax; b.y = ay;
+      const sc = this.layoutScore(s);
+      if (sc < best) best = sc;
+      else { b.x = a.x; b.y = a.y; a.x = ax; a.y = ay; }
+    }
+  }
   // BFS-radial seed: the highest-degree node anchors the center, each BFS layer
   // sits on a concentric ellipse, and children inherit their parent's bearing.
   // Hub-shaped ontologies start close to their natural shape instead of being
@@ -261,6 +339,24 @@ class App extends Component {
     d.n.fx = null; d.n.fy = null; this.drag = null;
     if (!d.moved && d.onSel) d.onSel(d.n);
     if (d.s === this.sims.me && this.state.me) this.persistMe();
+    // A hand-untangled catalogue map is work worth keeping: persist positions
+    // (normalized, so world reshapes survive) per map+step, per browser.
+    if (d.moved) {
+      const entry = Object.entries(this.sims).find(([k, sim]) => sim === d.s && k.startsWith('pg-'));
+      if (entry) {
+        try {
+          const pos = {}; d.s.nodes.forEach(n => { pos[n.id] = [+(n.x / d.s.w).toFixed(4), +(n.y / d.s.h).toFixed(4)]; });
+          localStorage.setItem('mygorithm.layout.' + entry[0], JSON.stringify(pos));
+        } catch (err) {}
+      }
+    }
+  }
+  relayoutCat() {
+    const pk = this.pgKey();
+    try { localStorage.removeItem('mygorithm.layout.' + pk); } catch (err) {}
+    delete this.sims[pk];
+    this.ensureCat(this.state.pgId, this.state.catStep);
+    this.forceUpdate();
   }
 
   /* ---------- lifecycle ---------- */
@@ -380,19 +476,42 @@ class App extends Component {
     // Author's ont:color is provenance (legibility-adapted at import); the
     // palette only covers maps whose author chose none.
     const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: n.c || PAL[i % PAL.length] }));
-    // Try several radial seeds, settle each off-screen, keep the measurably
-    // best layout (fewest crossings, then fewest label collisions).
-    let best = null, bestScore = Infinity;
-    for (let k = 0; k < 7; k++) {
+    // A layout the user untangled by hand wins over anything we compute.
+    const layoutKey = 'mygorithm.layout.' + this.pgKey(slug, step);
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(layoutKey) || 'null'); } catch (err) {}
+    if (saved) {
       const s = this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
-      s.nodes = this.seedRadial(s.nodes, s.edges, s.w, s.h, k * 1.257);
+      let covered = 0;
+      s.nodes.forEach(n => { const p = saved[n.id]; if (p) { n.x = p[0] * s.w; n.y = p[1] * s.h; covered++; } });
+      if (covered === s.nodes.length) {
+        s.alpha = 0.03;
+        s.verbsZh = data.verbsZh || null; s.clusters = data.clusters || null;
+        return s;
+      }
+      // schema changed since the save (re-import added nodes) — fall through
+      try { localStorage.removeItem(layoutKey); } catch (err) {}
+    }
+    // Deterministic per-map seeds: same map, same good layout, every visit.
+    let seed = 0; for (const ch of slug) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let best = null, bestScore = Infinity;
+    for (let k = 0; k < 4; k++) {
+      const s = this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
+      this.stressLayout(s.nodes, s.edges, s.w, s.h, mulberry(seed + k * 7919));
       s.nodes.forEach(n => { n.lw = this.labelW(n); });
-      for (let t = 0; t < 160 && s.alpha > 0.006; t++) this.tick(s);
+      s.alpha = 0.35;
+      for (let t = 0; t < 50 && s.alpha > 0.006; t++) this.tick(s);
       const sc = this.layoutScore(s);
       if (sc < bestScore) { bestScore = sc; best = s; }
       if (sc === 0) break;
     }
-    best.alpha = 0.1;
+    if (bestScore > 0) {
+      this.swapRefine(best, 220, mulberry(seed ^ 0x9e3779b9));
+      best.alpha = 0.12;
+      for (let t = 0; t < 12 && best.alpha > 0.006; t++) this.tick(best);
+    }
+    best.alpha = 0.08;
     best.verbsZh = data.verbsZh || null;
     best.clusters = data.clusters || null;
     return best;
@@ -858,6 +977,7 @@ class App extends Component {
       pgStepsLbl: s.pg.steps, pgStepHint: s.pg.stepHint, pgOfficialNote: s.pg.officialNote,
       pgAuthor: (curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : '',
       pgRdf: curCat ? curCat.rdf : '', pgRdfLbl: s.pg.rdfLink,
+      pgRelayoutOn: !!curCat, pgRelayoutLbl: s.pg.relayout, onRelayout: () => this.relayoutCat(),
       pgLoading: !!curCat && !this.sims[pk], pgLoadingLbl: s.pg.loading,
       pgViewBox: (sim => `0 0 ${sim ? sim.w : 980} ${sim ? sim.h : 640}`)(this.sims[pk]),
       pgTitle: curCat ? catName(curCat) + '.' : s.play.mayaTitle,
@@ -1394,6 +1514,7 @@ ${v.rPlay && html`
     <div style="height:1px;background:rgba(255,255,255,0.08);"></div>
     ${v.pgAuthor && html`<div style="font-size:12px;color:rgba(255,255,255,0.4);">${v.pgAuthor}</div>`}
     ${v.pgRdf && html`<a href=${v.pgRdf} target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:600;color:oklch(0.74 0.14 252);">${v.pgRdfLbl}</a>`}
+    ${v.pgRelayoutOn && html`<button onClick=${v.onRelayout} style="background:none;border:none;padding:0;font-family:inherit;font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.45);cursor:pointer;text-align:left;transition:color 0.2s;">${v.pgRelayoutLbl}</button>`}
     <button class="btn-ghost" onClick=${v.goBuild} style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.85);border-radius:14px;padding:13px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.play.mapMe}</button>
    </div>
   </div>
