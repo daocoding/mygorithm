@@ -59,7 +59,10 @@ const ZH = {
   'c-sales-analytics-that-speaks-business':   { n: '会说业务话的销售分析', d: '销售分析', z: '把销售数据翻译成业务语言：客户与订单、发票与退货、仓储与门店，直到应收余额、营收与销售业绩。' },
   'c-service-order-management':               { n: '服务工单管理', d: '售后服务', z: '售后现场的运转：服务工单与工程师、备件与仓储、发货与退货、回款与销售目标。' },
   'c-supply-chain-disruption-risk-propagation': { n: '供应链中断与风险传导', d: '供应链', z: '一次中断如何顺着链条扩散：供应商、零部件与产品线，中断事件、风险评估、缓解措施与备选供应商。' },
-  'c-university-class-search':                { n: '高校排课与选课检索', d: '教育', z: '学生查一门课时，背后要串起的东西：课程与开课、班次与学期、授课教师、上课时间规律，以及校区、楼宇与教室。' }
+  'c-university-class-search':                { n: '高校排课与选课检索', d: '教育', z: '学生查一门课时，背后要串起的东西：课程与开课、班次与学期、授课教师、上课时间规律，以及校区、楼宇与教室。' },
+
+  // ---- our own contributions (source in local-catalogue/, PR'd upstream) ----
+  'c-elements-of-software':                   { n: '软件元素', d: '软件', z: '任何 SaaS 产品的通用骨架，用本体的纪律来建模：人、组织与智能体同为参与方（Party）；Lead 与 Customer 是参与方扮演的角色，而非类；任务自嵌套；订阅、账单、付款连成一条链；视图、自动化、权限与审计记录都是一等实体。' }
 };
 
 // Display order: the six classics, then the labs, then community (a-z).
@@ -217,15 +220,23 @@ for (const slug of Object.keys(bases)) {
 }
 
 // ---------- community catalogue ----------
+// Two roots, one code path: the upstream checkout, then OUR contributions in
+// local-catalogue/ (the working copies of what we PR upstream). When a PR
+// merges, the same slug arrives from upstream and the local copy is skipped —
+// upstream becomes the source of truth the moment it accepts the contribution.
 console.log('community:');
-const comDir = join(REPO, 'catalogue', 'community');
+const LOCAL_COM = join(new URL('..', import.meta.url).pathname, 'local-catalogue', 'community');
+const comRoots = [join(REPO, 'catalogue', 'community'), LOCAL_COM].filter(r => existsSync(r));
 const community = [];
-readdirSync(comDir).filter(d => statSync(join(comDir, d)).isDirectory()).forEach(author => {
+const comSeen = new Set();
+comRoots.forEach(comDir => readdirSync(comDir).filter(d => statSync(join(comDir, d)).isDirectory()).forEach(author => {
   readdirSync(join(comDir, author)).filter(d => statSync(join(comDir, author, d)).isDirectory()).forEach(name => {
     const dir = join(comDir, author, name);
     const rdf = rdfIn(dir); if (!rdf) return;
     const md = meta(dir);
     const slug = 'c-' + name;
+    if (comSeen.has(slug)) { console.log(`  (skip ${author}/${name}: slug ${slug} already imported — upstream copy wins)`); return; }
+    comSeen.add(slug);
     const p = parseRdf(readFileSync(rdf, 'utf8'), rdf);
     if (!p.n.length) { console.log(`  !! ${author}/${name}: no classes parsed — listed with RDF link only`); }
     const dst = join(SITE, 'catalogue', 'community', author, name); mkdirSync(dst, { recursive: true });
@@ -240,7 +251,7 @@ readdirSync(comDir).filter(d => statSync(join(comDir, d)).isDirectory()).forEach
       rdf: 'catalogue/community/' + author + '/' + name + '/' + basename(rdf)
     });
   });
-});
+}));
 community.sort((a, b) => a.name.localeCompare(b.name));
 
 const ordered = OFFICIAL_ORDER.map(s => index.find(x => x.slug === s)).filter(Boolean)
