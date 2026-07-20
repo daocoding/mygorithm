@@ -439,6 +439,22 @@ export const CATALOG = [
   "rdf": "catalogue/community/marshall3366/service-order-management/ontology.rdf"
  },
  {
+  "slug": "c-starbucks-partner-ladder",
+  "group": "teamapex",
+  "name": "Starbucks Partner Ladder",
+  "desc": "The Starbucks retail career ladder from Barista to District Manager, with the compensation system that climbs alongside it: hourly pay and pooled tips through Shift Supervisor, salary and bonus from Assistant Store Manager up, Bean Stock equity vesting 50/50 over two years, full benefits at a 20-hour weekly average, and a tuition-free ASU degree. Promotion guidelines live on the ladder edges; 90% of leaders grown from within.",
+  "nameZh": "星巴克伙伴阶梯",
+  "domainZh": "职业阶梯",
+  "descZh": "从咖啡师到区经理的星巴克零售晋升之路，以及一路随行的薪酬体系：值班主管及以下时薪加集体小费，副门店经理起年薪加奖金，咖啡豆股票两年归属，每周平均 20 小时解锁全套福利，还有一个学费全免的本科学位。晋升要求就写在阶梯的边上；九成领导者从内部长成。",
+  "icon": "🧑‍🍳",
+  "category": "general",
+  "author": "daocoding",
+  "entities": 14,
+  "relationships": 18,
+  "stepCount": 0,
+  "rdf": "catalogue/community/daocoding/starbucks-partner-ladder/starbucks-partner-ladder.rdf"
+ },
+ {
   "slug": "c-supply-chain-disruption-risk-propagation",
   "group": "community",
   "name": "Supply Chain Disruption & Risk Propagation",
