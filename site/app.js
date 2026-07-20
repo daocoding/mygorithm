@@ -377,7 +377,10 @@ class App extends Component {
   buildCatSim(slug, step) {
     const data = this.onto[slug]; if (!data) return null;
     const src = (step != null && data.steps && data.steps[step]) ? data.steps[step] : data.final;
-    const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: PAL[i % PAL.length] }));
+    // Author's ont:color is provenance (legibility-adapted at import); the
+    // palette only covers maps whose author chose none. etype = hollow ring:
+    // an entity type is a container awaiting particulars.
+    const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', etype: true, r: 15, c: n.c || PAL[i % PAL.length] }));
     // Try several radial seeds, settle each off-screen, keep the measurably
     // best layout (fewest crossings, then fewest label collisions).
     let best = null, bestScore = Infinity;
@@ -392,6 +395,7 @@ class App extends Component {
     }
     best.alpha = 0.1;
     best.verbsZh = data.verbsZh || null;
+    best.clusters = data.clusters || null;
     return best;
   }
   ensureCat(slug, step) {
@@ -610,16 +614,20 @@ class App extends Component {
       const x1 = p.x + dx * (p.r + 2), y1 = p.y + dy * (p.r + 2), x2 = q.x - dx * (q.r + 8), y2 = q.y - dy * (q.r + 8);
       const hub = deg[e.from] >= 4 || deg[e.to] >= 4 ? (deg[e.from] >= deg[e.to] ? e.from : e.to) : null;
       const t = hub ? spreadT[(hubSeen[hub] = (hubSeen[hub] || 0) + 1) % spreadT.length] : 0.5;
-      edges.push({ x1: +x1.toFixed(1), y1: +y1.toFixed(1), x2: +x2.toFixed(1), y2: +y2.toFixed(1), o: on ? 0.85 : (sel ? 0.1 : 0.26), w: on ? 1.8 : 1.1, da: e.da || '', lbl, mx: +(x1 + (x2 - x1) * t).toFixed(1), my: +(y1 + (y2 - y1) * t - 6).toFixed(1) });
+      edges.push({ x1: +x1.toFixed(1), y1: +y1.toFixed(1), x2: +x2.toFixed(1), y2: +y2.toFixed(1), o: on ? 0.85 : (sel ? 0.1 : 0.26), w: on ? 1.8 : 1.1, da: e.da || '', isa: e.lbl === 'is a', lbl, mx: +(x1 + (x2 - x1) * t).toFixed(1), my: +(y1 + (y2 - y1) * t - 6).toFixed(1) });
     });
     const nodes = s.nodes.filter(vis).map(n => {
       const base = (key === 'lesson' && step < 1 && n.type !== 'you') ? '#75757f' : (n.c || T[n.type].c);
+      // The fill grammar: solid = entity (a lived particular) · hollow ring =
+      // entity type (a container awaiting them) · dashed hollow = an
+      // undeclared abstraction (the lessons' "their model of you").
+      const hollow = n.cls || n.etype;
       return {
         x: +n.x.toFixed(1), y: +n.y.toFixed(1), r: n.r, hr: n.r + 14,
-        f: n.cls ? 'rgba(255,255,255,0.02)' : base,
+        f: hollow ? 'rgba(255,255,255,0.03)' : base,
         o: sel ? ((n.id === sel || adj[n.id]) ? 1 : 0.3) : 1,
-        sw: n.id === sel ? 2.5 : (n.cls ? 1.4 : 0),
-        sc: n.cls ? base : '#f5f5f7',
+        sw: n.id === sel ? 2.6 : (n.cls ? 1.4 : (n.etype ? 2 : 0)),
+        sc: hollow ? base : '#f5f5f7',
         da: n.cls ? '4 5' : '',
         lbl: (this.state.lang === 'zh' && n.zh) ? n.zh : n.label, ly: +(n.y + n.r + 16).toFixed(1),
         lo: sel ? ((n.id === sel || adj[n.id]) ? 0.9 : 0.25) : 0.8,
@@ -855,6 +863,7 @@ class App extends Component {
       pgTitle: curCat ? catName(curCat) + '.' : s.play.mayaTitle,
       pgDesc: curCat ? ((zh && curCat.descZh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
       pgLegendOn: st.pgId === 'maya', pgInfoOn: !!curCat,
+      pgClusters: (sim => (sim && sim.clusters ? sim.clusters.map(g => ({ n: zh ? g.zh : g.en, c: g.c || 'rgba(255,255,255,0.4)' })) : []))(this.sims[pk]),
       pgInfo: curCat ? s.play.info(curCat.entities, curCat.relationships, curCat.group) : '',
       inspHint: curCat ? s.play.hintCat : s.play.hintMaya,
       inspDescOn: !!(selN && (selN.desc || selN.zhDesc)), inspDesc: selN ? ((zh && selN.zhDesc) ? selN.zhDesc : selN.desc || '') : '',
@@ -1164,11 +1173,14 @@ ${v.rModule && html`
       <div style="font-size:11.5px;color:rgba(255,255,255,0.4);font-variant-numeric:tabular-nums;">${v.mEmbedVals.nodes.length} · ${v.mEmbedVals.edges.length}</div>
      </div>
      <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:420px;display:block;touch-action:none;user-select:none;">
-      <defs><marker id="ah-mod" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
+      <defs>
+       <marker id="ah-mod" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker>
+       <marker id="ah-mod-isa" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 1 1 L 11 6 L 1 11 Z" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"></path></marker>
+      </defs>
       ${v.mEmbedVals.edges.map(e => html`<g>
         ${e.loop
           ? html`<path d=${e.path} fill="none" stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-mod)"></path>`
-          : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-mod)"></line>`}
+          : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end=${e.isa ? 'url(#ah-mod-isa)' : 'url(#ah-mod)'}></line>`}
         <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="11" font-style="italic" fill="#ffffff" fill-opacity="0.7" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
        </g>`)}
       ${v.mEmbedVals.nodes.map(n => html`<g style="cursor:grab;">
@@ -1257,9 +1269,12 @@ ${v.rLesson && html`
    <div class="les-side" style="position:sticky;top:96px;">
     <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;">
      <svg viewBox="0 0 720 520" style="width:100%;display:block;touch-action:none;user-select:none;">
-      <defs><marker id="ah-les" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
+      <defs>
+       <marker id="ah-les" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker>
+       <marker id="ah-les-isa" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 1 1 L 11 6 L 1 11 Z" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"></path></marker>
+      </defs>
       ${v.lesEdges.map(e => html`<g>
-        <line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} stroke-dasharray=${e.da} marker-end="url(#ah-les)"></line>
+        <line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} stroke-dasharray=${e.da} marker-end=${e.isa ? 'url(#ah-les-isa)' : 'url(#ah-les)'}></line>
         <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="10.5" font-style="italic" fill="#ffffff" fill-opacity="0.7" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
        </g>`)}
       ${v.lesNodes.map(n => html`<g style="cursor:grab;">
@@ -1297,6 +1312,10 @@ ${v.rPlay && html`
      <button class="pill-soft" onClick=${g.onT} style="display:flex;align-items:center;gap:7px;font-family:inherit;font-size:12.5px;color:rgba(255,255,255,0.65);background:${g.bg};border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:6px 13px;cursor:pointer;opacity:${g.o};transition:all 0.2s;">
       <span style="width:8px;height:8px;border-radius:50%;background:${g.c};display:inline-block;"></span>${g.n}
      </button>`)}
+    ${v.pgClusters.map(g => html`
+     <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:6px 13px;">
+      <span style="width:9px;height:9px;border-radius:50%;border:2px solid ${g.c};display:inline-block;"></span>${g.n}
+     </span>`)}
    </div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap;">
@@ -1324,11 +1343,14 @@ ${v.rPlay && html`
   <div class="pg-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:18px;align-items:stretch;">
    <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:540px;height:66vh;">
     <svg viewBox=${v.pgViewBox} preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;" ref=${el => this.watchCanvas(el, () => this.pgKey())}>
-     <defs><marker id="ah-pg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
+     <defs>
+      <marker id="ah-pg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker>
+      <marker id="ah-pg-isa" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 1 1 L 11 6 L 1 11 Z" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"></path></marker>
+     </defs>
      ${v.pgEdges.map(e => html`<g>
        ${e.loop
          ? html`<path d=${e.path} fill="none" stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-pg)"></path>`
-         : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-pg)"></line>`}
+         : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end=${e.isa ? 'url(#ah-pg-isa)' : 'url(#ah-pg)'}></line>`}
        <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="10.5" font-style="italic" fill="#ffffff" fill-opacity="0.75" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
       </g>`)}
      ${v.pgNodes.map(n => html`<g style="cursor:grab;">
@@ -1561,11 +1583,14 @@ ${v.rMe && html`
     </div>
     <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:500px;height:64vh;margin-top:20px;">
      <svg viewBox=${v.meViewBox} preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;" ref=${el => this.watchCanvas(el, () => 'me')}>
-      <defs><marker id="ah-me" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
+      <defs>
+       <marker id="ah-me" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker>
+       <marker id="ah-me-isa" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 1 1 L 11 6 L 1 11 Z" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"></path></marker>
+      </defs>
       ${v.meEdges.map(e => html`<g>
         ${e.loop
           ? html`<path d=${e.path} fill="none" stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-me)"></path>`
-          : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-me)"></line>`}
+          : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end=${e.isa ? 'url(#ah-me-isa)' : 'url(#ah-me)'}></line>`}
         <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="10.5" font-style="italic" fill="#ffffff" fill-opacity="0.75" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
        </g>`)}
       ${v.meNodes.map(n => html`<g style="cursor:grab;">

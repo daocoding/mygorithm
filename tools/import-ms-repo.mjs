@@ -107,6 +107,26 @@ const attr = (block, re) => { const m = block.match(re); return m ? m[1].trim() 
 const text = (block, tag) => attr(block, new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>'));
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
+// Authors chose their ont:color against a light app; our canvas is #06060a.
+// Keep the hue (the author's meaning), clamp lightness into a legible band —
+// monotonic, so a deliberate light-to-dark ordering (the money chain) survives.
+function legible(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '';
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  const L = 0.62 + 0.16 * l;
+  const c = (1 - Math.abs(2 * L - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), q = L - c / 2;
+  const [r2, g2, b2] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  const tx = (v) => Math.round((v + q) * 255).toString(16).padStart(2, '0');
+  return '#' + tx(r2) + tx(g2) + tx(b2);
+}
+
 function parseRdf(xml, file) {
   const grab = (tag) => {
     const out = []; const re = new RegExp('<owl:' + tag + '\\b[^>]*(?:/>|>[\\s\\S]*?</owl:' + tag + '>)', 'g');
@@ -117,7 +137,7 @@ function parseRdf(xml, file) {
   grab('Class').forEach(b => {
     const about = attr(b, /rdf:(?:about|ID)="([^"]+)"/); if (!about) return;
     const id = localName(about).toLowerCase(); if (classes[id]) return;
-    classes[id] = { id, label: decode(text(b, 'rdfs:label') || localName(about)), desc: decode(text(b, 'rdfs:comment') || ''), icon: text(b, 'ont:icon') || '', props: {} };
+    classes[id] = { id, label: decode(text(b, 'rdfs:label') || localName(about)), desc: decode(text(b, 'rdfs:comment') || ''), icon: text(b, 'ont:icon') || '', c: legible(text(b, 'ont:color')), props: {} };
     order.push(id);
   });
   grab('DatatypeProperty').forEach(b => {
@@ -141,7 +161,7 @@ function parseRdf(xml, file) {
     if (!classes[from] || !classes[to]) { skipped++; return; }
     edges.push({ from, to, lbl, card: CARD[text(b, 'ont:cardinality')] || '' });
   });
-  const n = order.map(id => { const c = classes[id]; return { id: c.id, label: c.label, desc: c.desc, props: c.props }; });
+  const n = order.map(id => { const c = classes[id]; return { id: c.id, label: c.label, desc: c.desc, props: c.props, ...(c.c ? { c: c.c } : {}) }; });
   const parsed = { cls: n.length, obj: edges.length, dat: n.reduce((k, x) => k + Object.keys(x.props).length, 0) };
   console.log(`  ${basename(file)}: classes ${parsed.cls}/${raw.cls} · relations ${parsed.obj}/${raw.obj} (skipped ${skipped}) · props ${parsed.dat}/${raw.dat}`);
   return { n, e: edges, raw, parsed };
@@ -243,7 +263,7 @@ comRoots.forEach(comDir => readdirSync(comDir).filter(d => statSync(join(comDir,
     // generated JSON; the upstream PR files stay pure EN. Coverage failures are
     // COLLECTED, not thrown — early exits here have destroyed translations before.
     const zhSidecarPath = rdf.replace(/\.rdf$/, '.zh.json');
-    let zhSidecar = null;
+    let zhSidecar = null, clusters = null;
     if (existsSync(zhSidecarPath)) {
       try { zhSidecar = JSON.parse(readFileSync(zhSidecarPath, 'utf8')); }
       catch (err) { zhSidecarErrors.push(`${slug}: unparseable zh sidecar — ${err.message}`); }
@@ -265,8 +285,20 @@ comRoots.forEach(comDir => readdirSync(comDir).filter(d => statSync(join(comDir,
       usedVerbs.forEach(v => { if (!zv[v]) zhSidecarErrors.push(`${slug}: verb '${v}' missing zh`); });
       Object.keys(zv).forEach(v => { if (!usedVerbs.includes(v)) zhSidecarErrors.push(`${slug}: zh verb '${v}' matches no edge (typo?)`); });
       verbsZh = zv;
+      // Clusters drive the legend; they must partition the entity types exactly —
+      // a legend that silently omits a node would lie about the map.
+      if (zhSidecar.clusters) {
+        const seen = {};
+        zhSidecar.clusters.forEach(cl => cl.ids.forEach(id => {
+          if (seen[id]) zhSidecarErrors.push(`${slug}: '${id}' in clusters '${seen[id]}' and '${cl.en}'`);
+          seen[id] = cl.en;
+          if (!p.n.some(x => x.id === id)) zhSidecarErrors.push(`${slug}: cluster '${cl.en}' names unknown entity type '${id}'`);
+        }));
+        p.n.forEach(x => { if (!seen[x.id]) zhSidecarErrors.push(`${slug}: entity type '${x.id}' in no cluster`); });
+        clusters = zhSidecar.clusters.map(cl => ({ en: cl.en, zh: cl.zh, c: (p.n.find(x => x.id === cl.ids[0]) || {}).c || '' }));
+      }
     }
-    writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: p.n, e: p.e }, steps: [], ...(verbsZh ? { verbsZh } : {}) }));
+    writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: p.n, e: p.e }, steps: [], ...(verbsZh ? { verbsZh } : {}), ...(clusters ? { clusters } : {}) }));
     community.push({
       slug, group: 'community', name: md.name || name, desc: md.description || '',
       nameZh: (ZH[slug] || {}).n || '', domainZh: (ZH[slug] || {}).d || '', descZh: (ZH[slug] || {}).z || '',

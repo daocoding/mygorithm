@@ -89,8 +89,8 @@ export const LSTEPS = [
   {k:'01 · ENTITIES',kz:'01 · 实体',t:'Every map starts with things.',tz:'每张地图，都从事物开始。',
    b:["Take one ordinary Tuesday and name what's real in it: Maya. Her engineering. A morning run. A stubborn curiosity. A project she wants to ship.","In ontology, each becomes an entity — a thing that exists, distinct enough to be pointed at and talked about."],
    bz:['取一个平常的周二，把其中真实存在的东西一一点名：玛雅。她的工程工作。一次晨跑。一份固执的好奇。一个她想发布的项目。','在本体论里，每一样都成为一个实体——一个存在着的、能被指认与谈论的事物。']},
-  {k:'02 · CLASSES',kz:'02 · 类',t:'Things come in kinds.',tz:'事物各有其类。',
-   b:["Maya is a person. Engineer is a role. The run is a habit; curiosity, a value; Ship v2, a goal.","Sorting entities into classes is the first act of ontology — and, quietly, of self-knowledge."],
+  {k:'02 · ENTITY TYPES',kz:'02 · 实体类型',t:'Things come in kinds.',tz:'事物各有其类。',
+   b:["Maya is a person. Engineer is a role. The run is a habit; curiosity, a value; Ship v2, a goal.","Sorting entities into entity types is the first act of ontology — and, quietly, of self-knowledge."],
    bz:['玛雅是人。工程师是角色。晨跑是习惯；好奇是价值观；发布 v2 是目标。','把实体归入类别，是本体论的第一个动作——也悄悄是自我认知的第一个动作。']},
   {k:'03 · PROPERTIES',kz:'03 · 属性',t:'Every thing carries facts.',tz:'每样事物都带着事实。',
    b:["The run: 5 km, mornings, four times a week. Ship v2: due October, at risk.","Properties pin entities down — concrete enough to reason about, honest enough to argue with."],
@@ -98,16 +98,16 @@ export const LSTEPS = [
   {k:'04 · RELATIONSHIPS',kz:'04 · 关系',t:'Meaning lives between things.',tz:'意义，住在事物之间。',
    b:["Maya embodies Engineer. The run sustains it. Curiosity guides it. Ship v2 advances it.","Relationships are typed and directional — verbs, not vibes. This is where a pile of facts becomes a map."],
    bz:['玛雅担任工程师。晨跑滋养着它。它遵循好奇。发布 v2 推进它。','关系有类型、有方向——是动词，不是氛围。一堆事实，就在这里变成一张地图。']},
-  {k:'05 · CLASSES VS INSTANCES',kz:'05 · 类与实例',t:'The map and the territory.',tz:'地图与疆域。',
-   b:["Role is the general shape; Engineer is one of its kind; Maya's engineering practice is hers alone.","Ontology keeps the universal and the particular apart — so your map can borrow structure without borrowing a life."],
-   bz:['「角色」是普遍的形状；工程师是其中一种；而玛雅的工程实践只属于她自己。','本体论把普遍与特殊分开——你的地图可以借来结构，而不必借来别人的人生。']},
+  {k:'05 · ENTITY TYPES VS ENTITIES',kz:'05 · 实体类型与实体',t:'The map and the territory.',tz:'地图与疆域。',
+   b:["Role is the general shape; Engineer is one of its kind; Maya's engineering practice is hers alone.","Ontology keeps the universal and the particular apart — so your map can borrow structure without borrowing a life. Elsewhere you'll hear entity types called classes, and entities called instances — same idea, older clothes."],
+   bz:['「角色」是普遍的形状；工程师是其中一种；而玛雅的工程实践只属于她自己。','本体论把普遍与特殊分开——你的地图可以借来结构，而不必借来别人的人生。在别处，你会听到实体类型被叫作「类」、实体被叫作「实例」——同一个思想，换了件旧衣裳。']},
   {k:'06 · WHY NOW',kz:'06 · 为何是现在',t:'Every AI keeps a model of you.',tz:'每个 AI 都留着一个你的模型。',
    b:["Feeds model your attention. Recommenders model your taste. Employers model your output. None of them show you the schema.","Fluency in ontology lets you audit their models — and author your own. The authored one is your mygorithm."],
    bz:['信息流建模你的注意力，推荐系统建模你的品味，雇主建模你的产出——没有一个把模式给你看。','懂得本体，你就能审计它们的模型——并亲手书写你自己的。那个亲手写下的，叫 mygorithm。']}
 ];
 
 export const LESSONS = [
-  {n:'01',t:'What is an ontology?',tz:'什么是本体？',d:'Entities, classes, properties, relationships — the whole idea in six short steps.',dz:'实体、类、属性、关系——整个思想，六小步讲完。',open:true},
+  {n:'01',t:'What is an ontology?',tz:'什么是本体？',d:'Entities, entity types, properties, relationships — the whole idea in six short steps.',dz:'实体、实体类型、属性、关系——整个思想，六小步讲完。',open:true},
   {n:'02',t:'Verbs, not vibes',tz:'动词，不是氛围',d:'Relationship design: direction, cardinality, and naming that could be wrong.',dz:'关系设计：方向、基数，以及「可能被证伪」的命名。',open:true},
   {n:'03',t:'The shape of a day',tz:'一天的形状',d:'Time and attention as first-class things — and the gap they expose.',dz:'把时间与注意力当作一等事物——以及它们暴露的落差。',open:true},
   {n:'04',t:'The models others keep of you',tz:'别人留着的你的模型',d:'Feeds, scores and employers all run an ontology of you. Read theirs; author yours.',dz:'信息流、评分与雇主都在跑一个关于你的本体。读懂他们的，写下你的。',open:true}
@@ -123,15 +123,15 @@ export const LESSONS_LATER = [
 
 export const QUIZ = [
   {q:'In Maya’s map, “Morning run sustains Engineer” is…', qz:'在玛雅的地图里，「晨跑滋养工程师」是……',
-   opts:['An entity','A typed relationship','A property of Maya','A class'],
-   optsZh:['一个实体','一条有类型的关系','玛雅的一个属性','一个类'], a:1,
+   opts:['An entity','A typed relationship','A property of Maya','An entity type'],
+   optsZh:['一个实体','一条有类型的关系','玛雅的一个属性','一种实体类型'], a:1,
    ok:'Right. It joins two entities with a directional verb — the load-bearing part of any ontology.',
    okZh:'对。它用一个有方向的动词连接两个实体——这是任何本体里承重的部分。',
    no:'Not quite — it connects two things, which makes it a relationship rather than a thing itself.',
    noZh:'不太对——它连接的是两样事物，所以它是关系，而不是事物本身。'},
   {q:'Maya and Engineer relate how?', qz:'玛雅和「工程师」是什么关系？',
-   opts:['Maya is an instance of Person who embodies the role Engineer','They are synonyms','Engineer is one of Maya’s properties','Engineer is Maya’s class'],
-   optsZh:['玛雅是「人」的一个实例，她担任「工程师」这个角色','它们是同义词','「工程师」是玛雅的一个属性','「工程师」是玛雅所属的类'], a:0,
+   opts:['Maya is an entity of type Person who embodies the role Engineer','They are synonyms','Engineer is one of Maya’s properties','Engineer is Maya’s entity type'],
+   optsZh:['玛雅是「人」类型的一个实体，她担任「工程师」这个角色','它们是同义词','「工程师」是玛雅的一个属性','「工程师」是玛雅的实体类型'], a:0,
    ok:'Exactly. Maya is the particular; Engineer is a role she embodies — map and territory kept separate.',
    okZh:'正是。玛雅是特殊的那一个；工程师是她担任的角色——地图与疆域，分得清清楚楚。',
    no:'Look again at step 05 — Maya is the particular; Engineer is a kind of role she embodies.',
@@ -188,7 +188,7 @@ export const LES = { n:[
   {id:'run',type:'habit',label:'Morning run',zh:'晨跑',r:12},
   {id:'cur',type:'value',label:'Curiosity',zh:'好奇',r:12},
   {id:'ship',type:'goal',label:'Ship v2',zh:'发布 v2',r:12},
-  {id:'rolec',type:'role',label:'Role — a class',zh:'角色——一个类',r:15,cls:true,step:4}
+  {id:'rolec',type:'role',label:'Role — an entity type',zh:'角色——一种实体类型',r:15,cls:true,step:4}
 ], e:[
   {from:'maya',to:'eng',lbl:'embodies',step:3,len:130},
   {from:'run',to:'eng',lbl:'sustains',step:3},
@@ -337,8 +337,8 @@ export const L4_STEPS = [
    b:['A feed keeps a model of your attention. A recommender keeps one of your taste. An employer keeps one of your output; an insurer, one of your risk.','None of them asked. None of them will show you the schema. That is not a conspiracy — it is just that their model is built for their questions, not yours.'],
    bz:['信息流留着一个关于你注意力的模型。推荐系统留着一个关于你品味的。雇主留着一个关于你产出的；保险公司留着一个关于你风险的。','没有人问过你。也没有人会把模式给你看。这并非阴谋——只是他们的模型是为他们的问题建的，不是为你的。']},
   {k:'02 · READ THEIR SCHEMA',kz:'02 · 读懂他们的模式',t:'What entity are you to them?',tz:'在他们眼里，你是哪一类实体？',
-   b:['Not "Maya". You are a User, or a Viewer, or Headcount, or a Risk — a class with an id, a handful of stored properties, and one predicted next action.','Try it as an exercise on any product you use daily: name the class, guess four properties, and name the single metric it optimises. It takes two minutes and it is never comfortable.'],
-   bz:['不是「玛雅」。你是一个 User，或者 Viewer，或者「人头数」，或者一个「风险」——一个带 id 的类，几个被存下的属性，以及一个被预测的下一步动作。','拿你每天在用的任意一个产品做个练习：说出那个类，猜四个属性，再说出它优化的那唯一一个指标。两分钟就够，而且从来都不舒服。']},
+   b:['Not "Maya". You are a User, or a Viewer, or Headcount, or a Risk — an entity type with an id, a handful of stored properties, and one predicted next action.','Try it as an exercise on any product you use daily: name the entity type, guess four properties, and name the single metric it optimises. It takes two minutes and it is never comfortable.'],
+   bz:['不是「玛雅」。你是一个 User，或者 Viewer，或者「人头数」，或者一个「风险」——一个带 id 的实体类型，几个被存下的属性，以及一个被预测的下一步动作。','拿你每天在用的任意一个产品做个练习：说出那个实体类型，猜四个属性，再说出它优化的那唯一一个指标。两分钟就够，而且从来都不舒服。']},
   {k:'03 · WHAT THEY STORE',kz:'03 · 他们存了什么',t:'Properties chosen for their questions.',tz:'为他们的问题而挑的属性。',
    b:['Watch time. Click-through. Churn risk. Every one of these is real, measurable, and about you — and not one of them is a thing you would say about yourself at a dinner table.','A schema is an argument about what matters. Theirs is a coherent argument. It is just not yours.'],
    bz:['观看时长。点击率。流失风险。每一个都真实、可测量、而且确实关于你——但没有任何一个，是你会在饭桌上用来描述自己的。','模式，是一场关于「什么重要」的论证。他们的论证是自洽的。只不过，那不是你的。']},

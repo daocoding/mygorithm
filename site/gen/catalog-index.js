@@ -234,7 +234,7 @@ export const CATALOG = [
   "slug": "c-elements-of-software",
   "group": "community",
   "name": "Elements of Software",
-  "desc": "The essential entities of any SaaS product, modeled with ontological discipline: people, organizations and software agents as interchangeable Parties; Lead and Customer as roles a Party plays rather than classes; one Task that nests; the subscription-invoice-payment chain; and saved views, automations, permissions and the audit trail as first-class records.",
+  "desc": "The essential entities of any SaaS product, modeled with ontological discipline: people, organizations and software agents as interchangeable Parties; Lead and Customer as roles a Party plays rather than entity types; one Task that nests; the subscription-invoice-payment chain; and saved views, automations, permissions and the audit trail as first-class records.",
   "nameZh": "软件元素",
   "domainZh": "软件",
   "descZh": "任何 SaaS 产品的通用骨架，用本体的纪律来建模：人、组织与智能体同为参与方（Party）；Lead 与 Customer 是参与方扮演的角色，而非类；任务自嵌套；订阅、账单、付款连成一条链；视图、自动化、权限与审计记录都是一等实体。",
