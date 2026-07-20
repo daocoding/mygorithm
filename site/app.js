@@ -954,6 +954,7 @@ ${v.rHome && html`
    <div style="font-size:13px;font-weight:600;letter-spacing:0.18em;color:oklch(0.72 0.14 255);">${s.story.kicker}</div>
    <h2 style="margin:0;font-size:clamp(36px,4.6vw,56px);font-weight:700;letter-spacing:-0.028em;line-height:1.05;text-wrap:balance;">${s.story.h2}</h2>
    <p style="margin:0;font-size:18.5px;line-height:1.6;color:rgba(255,255,255,0.6);text-wrap:pretty;">${s.story.p}</p>
+   <div style="font-size:12.5px;color:rgba(255,255,255,0.32);margin-top:2px;">${s.story.src}</div>
   </div>
   <div style="max-width:880px;margin:56px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:18px;">
    <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:30px 32px;text-align:left;">

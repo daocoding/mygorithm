@@ -27,7 +27,8 @@ export const STR = {
     },
     story: {
       kicker: 'THE ORIGIN', h2: 'It started with cows.',
-      p: "On farms run by smart collars, every cow carries a live model of itself — where it grazes, how it moves, what it needs next. The farmers call it a cowgorithm, and it quietly runs the herd. Which raises a question with some dignity at stake: if every cow gets a model of its own, why don't you?",
+      p: "In 2016, a young Rocket Lab engineer named Craig Piggott went home to what he knew — his family's dairy farm — and founded Halter: solar-powered smart collars that give every cow a live model of itself. Where it grazes, how it moves, what it needs next; the press named it the cowgorithm. By 2026, Peter Thiel's Founders Fund had led a $220 million round valuing the company behind it at over two billion dollars. Which leaves a question with some dignity at stake: if a live model of every cow is worth billions, why don't you have one of you?",
+      src: 'Halter · founded by Craig Piggott, 2016 · Series E led by Founders Fund, 2026 — as reported by TechCrunch, Fortune and Inc.',
       cow: 'cowgorithm', cowLines: ['Written by sensors', 'Owned by the farm', 'Optimized for the herd'],
       my: 'mygorithm', myLines: ['Written by you', 'Owned by you', 'Optimized for a life you choose']
     },
@@ -176,7 +177,8 @@ export const STR = {
     },
     story: {
       kicker: '缘起', h2: '这件事，从奶牛开始。',
-      p: '在智能项圈管理的牧场上，每头奶牛都带着一个关于自己的实时模型——在哪吃草、怎么活动、接下来需要什么。牧场主叫它 cowgorithm（牛的算法），它安静地管理着整个牛群。于是有了一个关乎尊严的问题：连每头牛都有一个自己的模型，你为什么没有？',
+      p: '2016 年，一位在 Rocket Lab 造过火箭的年轻工程师 Craig Piggott，回到他最熟悉的地方——自家的奶牛场——创办了 Halter：太阳能智能项圈，让每头奶牛都带上一个关于自己的实时模型。在哪吃草、怎么活动、接下来需要什么；媒体给它起了个名字：cowgorithm（牛的算法）。到 2026 年，彼得·蒂尔（Peter Thiel）的 Founders Fund 领投 2.2 亿美元，把这家公司估到二十多亿美元。于是有了一个关乎尊严的问题：每头牛的实时模型都价值数十亿了，你为什么还没有一个自己的？',
+      src: 'Halter · Craig Piggott 创办于 2016 年 · 2026 年 Founders Fund 领投——TechCrunch、Fortune、Inc. 均有报道',
       cow: 'cowgorithm', cowLines: ['由传感器书写', '归牧场所有', '为牛群而优化'],
       my: 'mygorithm', myLines: ['由你亲手书写', '归你所有', '为你选择的人生而优化']
     },
