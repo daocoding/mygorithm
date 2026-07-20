@@ -378,9 +378,8 @@ class App extends Component {
     const data = this.onto[slug]; if (!data) return null;
     const src = (step != null && data.steps && data.steps[step]) ? data.steps[step] : data.final;
     // Author's ont:color is provenance (legibility-adapted at import); the
-    // palette only covers maps whose author chose none. etype = hollow ring:
-    // an entity type is a container awaiting particulars.
-    const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', etype: true, r: 15, c: n.c || PAL[i % PAL.length] }));
+    // palette only covers maps whose author chose none.
+    const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: n.c || PAL[i % PAL.length] }));
     // Try several radial seeds, settle each off-screen, keep the measurably
     // best layout (fewest crossings, then fewest label collisions).
     let best = null, bestScore = Infinity;
@@ -618,16 +617,16 @@ class App extends Component {
     });
     const nodes = s.nodes.filter(vis).map(n => {
       const base = (key === 'lesson' && step < 1 && n.type !== 'you') ? '#75757f' : (n.c || T[n.type].c);
-      // The fill grammar: solid = entity (a lived particular) · hollow ring =
-      // entity type (a container awaiting them) · dashed hollow = an
-      // undeclared abstraction (the lessons' "their model of you").
-      const hollow = n.cls || n.etype;
+      // Fill: solid everywhere (Tony's ruling 2026-07-20 — no screen mixes
+      // ontological levels today, so hollow earned nothing per-screen).
+      // Dashed hollow stays the lessons' "undeclared abstraction" treatment;
+      // revisit hollow only if a view ever shows types and entities together.
       return {
         x: +n.x.toFixed(1), y: +n.y.toFixed(1), r: n.r, hr: n.r + 14,
-        f: hollow ? 'rgba(255,255,255,0.03)' : base,
+        f: n.cls ? 'rgba(255,255,255,0.02)' : base,
         o: sel ? ((n.id === sel || adj[n.id]) ? 1 : 0.3) : 1,
-        sw: n.id === sel ? 2.6 : (n.cls ? 1.4 : (n.etype ? 2 : 0)),
-        sc: hollow ? base : '#f5f5f7',
+        sw: n.id === sel ? 2.5 : (n.cls ? 1.4 : 0),
+        sc: n.cls ? base : '#f5f5f7',
         da: n.cls ? '4 5' : '',
         lbl: (this.state.lang === 'zh' && n.zh) ? n.zh : n.label, ly: +(n.y + n.r + 16).toFixed(1),
         lo: sel ? ((n.id === sel || adj[n.id]) ? 0.9 : 0.25) : 0.8,
@@ -1314,7 +1313,7 @@ ${v.rPlay && html`
      </button>`)}
     ${v.pgClusters.map(g => html`
      <span style="display:flex;align-items:center;gap:7px;font-size:12.5px;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:6px 13px;">
-      <span style="width:9px;height:9px;border-radius:50%;border:2px solid ${g.c};display:inline-block;"></span>${g.n}
+      <span style="width:8px;height:8px;border-radius:50%;background:${g.c};display:inline-block;"></span>${g.n}
      </span>`)}
    </div>
   </div>
