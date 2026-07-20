@@ -32,10 +32,12 @@ mkdirSync(DIST, { recursive: true });
 
 const files = walk(SITE);
 
-// hash only the code+style surface: that is what must never be served stale
+// Hash EVERY file. The stamp rides on data URLs too (app.js derives it from
+// import.meta.url), so a data-only change — an edited description, a new
+// translation — must also mint a new version, or the zone's 4-hour TTL keeps
+// serving the old JSON under the unchanged URL. Lived that on 2026-07-20.
 const h = createHash('sha256');
-files.filter(f => ['.js', '.css', '.html'].includes(extname(f))).sort()
-  .forEach(f => h.update(readFileSync(f)));
+files.sort().forEach(f => h.update(readFileSync(f)));
 const V = h.digest('hex').slice(0, 10);
 
 let stamped = 0;
