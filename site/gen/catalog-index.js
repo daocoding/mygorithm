@@ -151,6 +151,22 @@ export const CATALOG = [
   "rdf": "catalogue/official/zava-grove-to-shelf/zava-grove-to-shelf.rdf"
  },
  {
+  "slug": "c-amazon-dsp",
+  "group": "teamapex",
+  "name": "Amazon DSP",
+  "desc": "Amazon's Delivery Service Partner program as an ontology - the cleanest public example of a business-in-a-box: the franchisor supplies brand, demand, playbook and coach; the operator supplies leadership and a team, and grows by hiring drivers rather than driving more. Encodes the whole deal honestly: ~$10K startup, $1M-$4.5M revenue potential, the 40-van ceiling, weekly scorecards, and who keeps the customer relationship.",
+  "nameZh": "亚马逊 DSP",
+  "domainZh": "物流创业",
+  "descZh": "亚马逊配送服务合作伙伴计划的本体——「开箱即用生意」最干净的公开样本：平台出品牌、订单、手册与教练；主理人出领导力和队伍，靠雇司机而非自己多跑来增长。整套账目诚实在图上：约一万美元启动、百万到四百五十万美元年营收、四十辆车的天花板、每周记分卡，以及客户关系归谁。",
+  "icon": "🚐",
+  "category": "general",
+  "author": "daocoding",
+  "entities": 14,
+  "relationships": 19,
+  "stepCount": 0,
+  "rdf": "catalogue/community/daocoding/amazon-dsp/amazon-dsp.rdf"
+ },
+ {
   "slug": "c-baby-routine-tracking",
   "group": "community",
   "name": "Baby Routine Tracking",
