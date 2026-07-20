@@ -36,6 +36,23 @@ for (const dir of fs.readdirSync(ROOT)) {
   }
 }
 
+// Our own contributions carry a zh sidecar (labels/descriptions/verbs) — scan
+// the SOURCE files, not the generated output, so a violation is caught where
+// it gets fixed.
+const walk = (d) => fs.existsSync(d) ? fs.readdirSync(d).flatMap(f => {
+  const p = path.join(d, f);
+  return fs.statSync(p).isDirectory() ? walk(p) : (f.endsWith('.zh.json') ? [p] : []);
+}) : [];
+for (const p of walk('local-catalogue')) {
+  const scan = (v, at) => {
+    if (typeof v === 'string') {
+      BAD.lastIndex = 0;
+      if (BAD.test(v)) { total++; findings.push(`${p} ${at}: «${v.slice(0, 60)}»`); }
+    } else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => scan(x, at + '.' + k));
+  };
+  scan(JSON.parse(fs.readFileSync(p, 'utf8')), '');
+}
+
 // The catalogue's zh titles/domains/descriptions are hand-authored Chinese too,
 // and they live in a generated .js file rather than a .zh.md — same typography
 // rules apply, so check them from the same instrument.

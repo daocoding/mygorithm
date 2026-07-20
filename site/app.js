@@ -49,21 +49,84 @@ class App extends Component {
     this.sims = {};
     this.onto = {};   // slug → parsed ontology json (lazy)
     this.mdCache = {};
+    if (typeof window !== 'undefined') window.__mg = this; // layout instrumentation (layoutScore probes)
   }
 
-  /* ---------- force simulation (ported verbatim) ---------- */
+  /* ---------- force simulation ---------- */
+  // Ported from the design comp, then extended: label-aware collision, a
+  // structure-aware seed for imported ontologies, and a world that reshapes
+  // itself to the real canvas instead of letterboxing inside 980×640.
 
+  // Widest label the node will ever wear (EN or 中文) — collision and edge
+  // clamping reason about text, not just circles, so labels stop stacking.
+  labelW(n) {
+    const est = (t) => { let w = 0; for (const ch of String(t || '')) w += ch.charCodeAt(0) > 0x2e7f ? 12.5 : 6.6; return w; };
+    return Math.max(est(n.label), est(n.zh)) + 10;
+  }
   mkSim(defs, eds, w, h) {
-    const ang = { you: 0, role: -1.15, value: 0.7, habit: 1.9, skill: 3.0, person: 4.1, goal: 5.15 }, cnt = {};
-    const nodes = defs.map(d => {
-      const k = (cnt[d.type] = (cnt[d.type] || 0) + 1);
-      const a = (ang[d.type] || 0) + k * (d.type === 'ent' ? 1.05 : 0.62), rad = d.type === 'you' ? 0 : 145 + (k % 3) * 44;
-      return Object.assign({ r: 12, vx: 0, vy: 0, fx: null, fy: null, x: w / 2 + Math.cos(a) * rad + ((k * 7) % 11) - 5, y: h / 2 + Math.sin(a) * rad * 0.75 + ((k * 5) % 9) - 4 }, d);
+    const allEnt = defs.length > 0 && defs.every(d => d.type === 'ent');
+    let nodes;
+    let tune = null;
+    if (allEnt) {
+      nodes = this.seedRadial(defs, eds, w, h, 0);
+      // Imported ontologies should OCCUPY the canvas: longer resting springs,
+      // stronger repulsion, weaker center gravity — all scaled to world area
+      // per node so 5-entity and 19-entity maps both breathe.
+      const cell = Math.sqrt((w * h) / Math.max(4, defs.length));
+      tune = { len: Math.max(125, Math.min(215, cell * 0.92)), rep: 9200, gx: 0.0030, gy: 0.0040 };
+    } else {
+      const ang = { you: 0, role: -1.15, value: 0.7, habit: 1.9, skill: 3.0, person: 4.1, goal: 5.15 }, cnt = {};
+      nodes = defs.map(d => {
+        const k = (cnt[d.type] = (cnt[d.type] || 0) + 1);
+        const a = (ang[d.type] || 0) + k * (d.type === 'ent' ? 1.05 : 0.62), rad = d.type === 'you' ? 0 : 145 + (k % 3) * 44;
+        return Object.assign({ r: 12, vx: 0, vy: 0, fx: null, fy: null, x: w / 2 + Math.cos(a) * rad + ((k * 7) % 11) - 5, y: h / 2 + Math.sin(a) * rad * 0.75 + ((k * 5) % 9) - 4 }, d);
+      });
+    }
+    nodes.forEach(n => { n.lw = this.labelW(n); });
+    return Object.assign({ nodes, edges: eds.map(e => Object.assign({}, e)), w, h, alpha: 1 }, tune || {});
+  }
+  // BFS-radial seed: the highest-degree node anchors the center, each BFS layer
+  // sits on a concentric ellipse, and children inherit their parent's bearing.
+  // Hub-shaped ontologies start close to their natural shape instead of being
+  // untangled from a spiral by brute force.
+  seedRadial(defs, eds, w, h, phase) {
+    const deg = {}; eds.forEach(e => { if (e.from !== e.to) { deg[e.from] = (deg[e.from] || 0) + 1; deg[e.to] = (deg[e.to] || 0) + 1; } });
+    const ids = defs.map(d => d.id);
+    const hub = ids.slice().sort((a, b) => (deg[b] || 0) - (deg[a] || 0))[0];
+    const nbr = {}; eds.forEach(e => { if (e.from === e.to) return; (nbr[e.from] = nbr[e.from] || []).push(e.to); (nbr[e.to] = nbr[e.to] || []).push(e.from); });
+    const layer = { [hub]: 0 }, parent = {}, order = [hub];
+    for (let qi = 0; qi < order.length; qi++) {
+      (nbr[order[qi]] || []).forEach(m => { if (layer[m] === undefined) { layer[m] = layer[order[qi]] + 1; parent[m] = order[qi]; order.push(m); } });
+    }
+    let loose = 0;
+    ids.forEach(id => { if (layer[id] === undefined) { layer[id] = 2; parent[id] = null; loose++; } });
+    const byLayer = {}; ids.forEach(id => { (byLayer[layer[id]] = byLayer[layer[id]] || []).push(id); });
+    const bearing = { [hub]: phase };
+    const pos = {}; pos[hub] = { x: w / 2, y: h / 2 };
+    const maxL = Math.max(...ids.map(id => layer[id]));
+    const rx = (w / 2 - 90) / Math.max(1, maxL), ry = (h / 2 - 78) / Math.max(1, maxL);
+    for (let L = 1; L <= maxL; L++) {
+      const ring = (byLayer[L] || []).slice().sort((a, b) => ((bearing[parent[a]] ?? 9) - (bearing[parent[b]] ?? 9)));
+      ring.forEach((id, i) => {
+        const want = parent[id] != null && bearing[parent[id]] !== undefined ? bearing[parent[id]] : phase + i * 2.4;
+        const spread = ring.length > 1 ? (i / ring.length) * Math.PI * 2 : 0;
+        const a = ring.length > 1 ? phase + spread + (want - phase) * 0.25 : want;
+        bearing[id] = a;
+        pos[id] = { x: w / 2 + Math.cos(a) * rx * L, y: h / 2 + Math.sin(a) * ry * L };
+      });
+    }
+    return defs.map((d, i) => {
+      const n = Object.assign({ r: 15 }, d);
+      const p = pos[d.id] || { x: w / 2 + (i % 5) * 30 - 60, y: h / 2 + (i % 4) * 26 - 39 };
+      n.x = p.x + ((i * 13) % 17) - 8; n.y = p.y + ((i * 11) % 13) - 6;
+      n.vx = 0; n.vy = 0; n.fx = null; n.fy = null;
+      return n;
     });
-    return { nodes, edges: eds.map(e => Object.assign({}, e)), w, h, alpha: 1 };
   }
   simFrom(m) {
-    return { nodes: m.nodes.map(n => Object.assign({ vx: 0, vy: 0, fx: null, fy: null, r: 12 }, n)), edges: m.edges.map(e => Object.assign({}, e)), w: 980, h: 640, alpha: 0.12 };
+    const s = { nodes: m.nodes.map(n => Object.assign({ vx: 0, vy: 0, fx: null, fy: null, r: 12 }, n)), edges: m.edges.map(e => Object.assign({}, e)), w: 980, h: 640, alpha: 0.12 };
+    s.nodes.forEach(n => { n.lw = this.labelW(n); });
+    return s;
   }
   tick(s) {
     const step = (s === this.sims.lesson) ? this.state.lessonStep : 99;
@@ -75,25 +138,93 @@ class App extends Component {
       for (let j = i + 1; j < ns.length; j++) {
         const m = ns[j];
         let dx = n.x - m.x, dy = n.y - m.y; let d2 = dx * dx + dy * dy; if (d2 < 1) d2 = 1; const d = Math.sqrt(d2);
-        let f = Math.min(11, 5200 / d2); const min = n.r + m.r + 38; if (d < min) f += (min - d) * 0.09;
-        f *= a; dx /= d; dy /= d; n.vx += dx * f; n.vy += dy * f; m.vx -= dx * f; m.vy -= dy * f;
+        let f = Math.min(11, (s.rep || 5200) / d2); const min = n.r + m.r + 38; if (d < min) f += (min - d) * 0.09;
+        f *= a; const ux = dx / d, uy = dy / d; n.vx += ux * f; n.vy += uy * f; m.vx -= ux * f; m.vy -= uy * f;
+        // Labels live below the nodes: when two labels share a horizontal band,
+        // push the pair apart along x until the text can't collide.
+        const bandY = (n.y + n.r) - (m.y + m.r);
+        if (Math.abs(bandY) < 30) {
+          const needX = ((n.lw || 60) + (m.lw || 60)) / 2 + 6;
+          if (Math.abs(dx) < needX) {
+            const push = (needX - Math.abs(dx)) * 0.05 * a * (dx >= 0 ? 1 : -1);
+            n.vx += push; m.vx -= push;
+          }
+        }
       }
-      n.vx += (s.w / 2 - n.x) * 0.0045 * a; n.vy += (s.h / 2 - n.y) * 0.006 * a;
+      n.vx += (s.w / 2 - n.x) * (s.gx || 0.0045) * a; n.vy += (s.h / 2 - n.y) * (s.gy || 0.006) * a;
     }
     s.edges.forEach(e => {
       if (e.step != null && e.step > step) return;
+      if (e.from === e.to) return; // self-loops render as arcs; no spring
       const p = byId[e.from], q = byId[e.to]; if (!p || !q || !vis(p) || !vis(q)) return;
       let dx = q.x - p.x, dy = q.y - p.y; const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const f = (d - (e.len || 115)) * 0.012 * a; dx /= d; dy /= d;
+      const f = (d - (e.len || s.len || 115)) * 0.012 * a; dx /= d; dy /= d;
       p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f;
     });
     ns.forEach(n => {
       if (n.fx != null) { n.x = n.fx; n.y = n.fy; n.vx = 0; n.vy = 0; return; }
       n.vx *= 0.8; n.vy *= 0.8;
       n.x += Math.max(-8, Math.min(8, n.vx)); n.y += Math.max(-8, Math.min(8, n.vy));
-      n.x = Math.min(s.w - 52, Math.max(52, n.x)); n.y = Math.min(s.h - 56, Math.max(46, n.y));
+      const mx = Math.max(52, (n.lw || 0) / 2 + 8);
+      n.x = Math.min(s.w - mx, Math.max(mx, n.x)); n.y = Math.min(s.h - 56, Math.max(46, n.y));
     });
     s.alpha = a < 0.006 ? 0 : a * 0.986;
+  }
+  // Layout quality, measured: straight-line edge crossings + label collisions.
+  // Used to pick the best of several seeds — a claim about "minimal crossings"
+  // should be a number, not an adjective.
+  layoutScore(s) {
+    const byId = {}; s.nodes.forEach(n => { byId[n.id] = n; });
+    const segs = s.edges.filter(e => e.from !== e.to).map(e => [byId[e.from], byId[e.to]]).filter(p => p[0] && p[1]);
+    let cross = 0;
+    const x = (a, b, c, d) => {
+      const s1 = (d.y - c.y) * (b.x - a.x) - (d.x - c.x) * (b.y - a.y); if (!s1) return false;
+      const ua = ((d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x)) / s1;
+      const ub = ((b.x - a.x) * (a.y - c.y) - (b.y - a.y) * (a.x - c.x)) / s1;
+      return ua > 0.02 && ua < 0.98 && ub > 0.02 && ub < 0.98;
+    };
+    for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+      const [a, b] = segs[i], [c, d] = segs[j];
+      if (a === c || a === d || b === c || b === d) continue;
+      if (x(a, b, c, d)) cross++;
+    }
+    let lab = 0;
+    for (let i = 0; i < s.nodes.length; i++) for (let j = i + 1; j < s.nodes.length; j++) {
+      const n = s.nodes[i], m = s.nodes[j];
+      if (Math.abs((n.y + n.r) - (m.y + m.r)) < 26 && Math.abs(n.x - m.x) < (n.lw + m.lw) / 2) lab++;
+    }
+    return cross * 100 + lab * 14;
+  }
+  // The world reshapes to the canvas: matching the sim's aspect to the real
+  // container kills the letterbox, so wide screens actually get a wide graph.
+  // Node positions scale with the world; a small alpha bump lets forces settle
+  // into the new shape.
+  watchCanvas(el, keyFn) {
+    if (!this._ro) {
+      this._roEls = new Map();
+      this._ro = new ResizeObserver(entries => {
+        entries.forEach(en => {
+          if (!en.target.isConnected) { this._ro.unobserve(en.target); this._roEls.delete(en.target); return; }
+          const kf = this._roEls.get(en.target); if (!kf) return;
+          const bw = en.contentRect.width, bh = en.contentRect.height; if (bw < 60 || bh < 60) return;
+          // Remember the shape even when the sim hasn't been fetched yet — the
+          // initial observation often outruns the async ontology load, and RO
+          // won't fire again for a size that didn't change.
+          this.worldH = Math.max(430, Math.min(1300, Math.round(980 * bh / bw)));
+          const s = this.sims[kf()]; if (!s) return;
+          if (this.fitWorld(s)) this.forceUpdate();
+        });
+      });
+    }
+    if (el && !this._roEls.has(el)) { this._roEls.set(el, keyFn); this._ro.observe(el); }
+  }
+  fitWorld(s) {
+    if (!this.worldH || Math.abs(s.h - this.worldH) <= 18) return false;
+    const sc = this.worldH / s.h;
+    s.nodes.forEach(n => { n.y *= sc; if (n.fy != null) n.fy *= sc; });
+    s.h = this.worldH;
+    s.alpha = Math.max(s.alpha, 0.28);
+    return true;
   }
   loopTick() {
     this.raf = requestAnimationFrame(() => this.loopTick());
@@ -186,7 +317,7 @@ class App extends Component {
   /* ---------- language ---------- */
 
   S() { return STR[this.state.lang]; }
-  verbL(v) { return this.state.lang === 'zh' ? (VERB_ZH[v] || v) : v; }
+  verbL(v, extra) { return this.state.lang === 'zh' ? ((extra && extra[v]) || VERB_ZH[v] || v) : v; }
   applyLangMeta() {
     document.title = this.S().title;
     document.documentElement.lang = this.state.lang === 'zh' ? 'zh-CN' : 'en';
@@ -247,7 +378,21 @@ class App extends Component {
     const data = this.onto[slug]; if (!data) return null;
     const src = (step != null && data.steps && data.steps[step]) ? data.steps[step] : data.final;
     const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: PAL[i % PAL.length] }));
-    return this.mkSim(defs, src.e, 980, 640);
+    // Try several radial seeds, settle each off-screen, keep the measurably
+    // best layout (fewest crossings, then fewest label collisions).
+    let best = null, bestScore = Infinity;
+    for (let k = 0; k < 7; k++) {
+      const s = this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
+      s.nodes = this.seedRadial(s.nodes, s.edges, s.w, s.h, k * 1.257);
+      s.nodes.forEach(n => { n.lw = this.labelW(n); });
+      for (let t = 0; t < 160 && s.alpha > 0.006; t++) this.tick(s);
+      const sc = this.layoutScore(s);
+      if (sc < bestScore) { bestScore = sc; best = s; }
+      if (sc === 0) break;
+    }
+    best.alpha = 0.1;
+    best.verbsZh = data.verbsZh || null;
+    return best;
   }
   ensureCat(slug, step) {
     const k = this.pgKey(slug, step);
@@ -431,20 +576,41 @@ class App extends Component {
   gvals(key, opt) {
     opt = opt || {};
     const s = this.sims[key]; if (!s) return { nodes: [], edges: [], tags: [] };
+    // Sims born before the first canvas measurement (async ontology fetch,
+    // page load) catch up here; lesson/hero keep their own fixed worlds.
+    if (key === 'play' || key === 'me' || key.startsWith('pg-')) this.fitWorld(s);
     const step = (key === 'lesson') ? this.state.lessonStep : 99;
     const byId = {}; s.nodes.forEach(n => { byId[n.id] = n; });
     const vis = n => n && (n.step == null || n.step <= step) && !(opt.hidden && opt.hidden[n.type]);
     const sel = opt.sel || null; const adj = {};
     if (sel) s.edges.forEach(e => { if (e.from === sel) adj[e.to] = 1; if (e.to === sel) adj[e.from] = 1; });
+    // Around a hub, midpoints pile up: slide each successive label to a
+    // different point along its edge so the verbs fan out instead of stacking.
+    const deg = {}; s.edges.forEach(e => { if (e.step == null || e.step <= step) { deg[e.from] = (deg[e.from] || 0) + 1; deg[e.to] = (deg[e.to] || 0) + 1; } });
+    const spreadT = [0.5, 0.36, 0.64, 0.28, 0.72, 0.44, 0.58];
+    const hubSeen = {};
     const edges = [];
     s.edges.forEach(e => {
       if (e.step != null && e.step > step) return;
       const p = byId[e.from], q = byId[e.to]; if (!vis(p) || !vis(q)) return;
-      let dx = q.x - p.x, dy = q.y - p.y; const d = Math.sqrt(dx * dx + dy * dy) || 1; dx /= d; dy /= d;
-      const x1 = p.x + dx * (p.r + 2), y1 = p.y + dy * (p.r + 2), x2 = q.x - dx * (q.r + 8), y2 = q.y - dy * (q.r + 8);
       const on = sel && (e.from === sel || e.to === sel);
       const showL = on || opt.lblAll;
-      edges.push({ x1: +x1.toFixed(1), y1: +y1.toFixed(1), x2: +x2.toFixed(1), y2: +y2.toFixed(1), o: on ? 0.85 : (sel ? 0.1 : 0.26), w: on ? 1.8 : 1.1, da: e.da || '', lbl: showL ? this.verbL(e.lbl) : '', mx: +((x1 + x2) / 2).toFixed(1), my: +((y1 + y2) / 2 - 6).toFixed(1) });
+      const lbl = showL ? this.verbL(e.lbl, s.verbsZh) : '';
+      if (e.from === e.to) {
+        // Self-relation ("subtask of"): a small arc worn on the node's shoulder.
+        const lx = p.x + p.r * 0.85, ly = p.y - p.r * 0.85, lr = 13;
+        edges.push({
+          loop: true, o: on ? 0.85 : (sel ? 0.1 : 0.4), w: on ? 1.8 : 1.1, da: e.da || '', lbl,
+          path: `M ${(p.x + p.r * 0.5).toFixed(1)} ${(p.y - p.r * 0.92).toFixed(1)} A ${lr} ${lr} 0 1 1 ${(p.x + p.r * 1.02).toFixed(1)} ${(p.y - p.r * 0.35).toFixed(1)}`,
+          mx: +(lx + lr * 0.9).toFixed(1), my: +(ly - lr * 0.9).toFixed(1)
+        });
+        return;
+      }
+      let dx = q.x - p.x, dy = q.y - p.y; const d = Math.sqrt(dx * dx + dy * dy) || 1; dx /= d; dy /= d;
+      const x1 = p.x + dx * (p.r + 2), y1 = p.y + dy * (p.r + 2), x2 = q.x - dx * (q.r + 8), y2 = q.y - dy * (q.r + 8);
+      const hub = deg[e.from] >= 4 || deg[e.to] >= 4 ? (deg[e.from] >= deg[e.to] ? e.from : e.to) : null;
+      const t = hub ? spreadT[(hubSeen[hub] = (hubSeen[hub] || 0) + 1) % spreadT.length] : 0.5;
+      edges.push({ x1: +x1.toFixed(1), y1: +y1.toFixed(1), x2: +x2.toFixed(1), y2: +y2.toFixed(1), o: on ? 0.85 : (sel ? 0.1 : 0.26), w: on ? 1.8 : 1.1, da: e.da || '', lbl, mx: +(x1 + (x2 - x1) * t).toFixed(1), my: +(y1 + (y2 - y1) * t - 6).toFixed(1) });
     });
     const nodes = s.nodes.filter(vis).map(n => {
       const base = (key === 'lesson' && step < 1 && n.type !== 'you') ? '#75757f' : (n.c || T[n.type].c);
@@ -528,7 +694,7 @@ class App extends Component {
     const pgById = {}; if (ps) ps.nodes.forEach(n => { pgById[n.id] = n; });
     const inspLinks = (selN && ps) ? ps.edges.filter(e => e.from === st.sel || e.to === st.sel).map(e => {
       const oid = e.from === st.sel ? e.to : e.from; const o = pgById[oid];
-      return { d: e.from === st.sel ? '→' : '←', verb: this.verbL(e.lbl), other: (zh && o.zh) ? o.zh : o.label, card: e.card || '', onC: () => this.setState({ sel: oid }) };
+      return { d: e.from === st.sel ? '→' : '←', verb: this.verbL(e.lbl, ps.verbsZh), other: (zh && o.zh) ? o.zh : o.label, card: e.card || '', onC: () => this.setState({ sel: oid }) };
     }) : [];
     // Grouped, filterable picker over the whole imported catalogue.
     const q = st.catQuery.trim().toLowerCase();
@@ -685,12 +851,13 @@ class App extends Component {
       pgAuthor: (curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : '',
       pgRdf: curCat ? curCat.rdf : '', pgRdfLbl: s.pg.rdfLink,
       pgLoading: !!curCat && !this.sims[pk], pgLoadingLbl: s.pg.loading,
+      pgViewBox: (sim => `0 0 ${sim ? sim.w : 980} ${sim ? sim.h : 640}`)(this.sims[pk]),
       pgTitle: curCat ? catName(curCat) + '.' : s.play.mayaTitle,
       pgDesc: curCat ? ((zh && curCat.descZh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
       pgLegendOn: st.pgId === 'maya', pgInfoOn: !!curCat,
       pgInfo: curCat ? s.play.info(curCat.entities, curCat.relationships, curCat.group) : '',
       inspHint: curCat ? s.play.hintCat : s.play.hintMaya,
-      inspDescOn: !!(selN && selN.desc), inspDesc: (selN && selN.desc) || '',
+      inspDescOn: !!(selN && (selN.desc || selN.zhDesc)), inspDesc: selN ? ((zh && selN.zhDesc) ? selN.zhDesc : selN.desc || '') : '',
       inspOn: !!selN, inspOff: !selN,
       inspName: selN ? ((zh && selN.zh) ? selN.zh : selN.label) : '', inspType: selN ? s.T[selN.type][1] : '', inspC: selN ? T[selN.type].c : '#fff',
       inspProps: selN ? (p => Object.keys(p).map(k => ({ k, v: p[k] })))(((zh && selN.propsZh) ? selN.propsZh : selN.props) || {}) : [],
@@ -706,6 +873,7 @@ class App extends Component {
       bNext, bNextLbl, bNextO: bLocked ? 0.35 : 1, bNextPe: bLocked ? 'none' : 'auto',
       meOff: !st.me, ...meVals,
       meNodes: me.nodes, meEdges: me.edges,
+      meViewBox: (sim => `0 0 ${sim ? sim.w : 980} ${sim ? sim.h : 640}`)(this.sims.me),
       connectOn: st.connect,
       toggleConnect: () => this.setState({ connect: !this.state.connect, linkFrom: null, meSel: null }),
       cLbl: st.connect ? s.me.connectOff : s.me.connect,
@@ -998,7 +1166,9 @@ ${v.rModule && html`
      <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:420px;display:block;touch-action:none;user-select:none;">
       <defs><marker id="ah-mod" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
       ${v.mEmbedVals.edges.map(e => html`<g>
-        <line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-mod)"></line>
+        ${e.loop
+          ? html`<path d=${e.path} fill="none" stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-mod)"></path>`
+          : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-mod)"></line>`}
         <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="11" font-style="italic" fill="#ffffff" fill-opacity="0.7" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
        </g>`)}
       ${v.mEmbedVals.nodes.map(n => html`<g style="cursor:grab;">
@@ -1153,10 +1323,12 @@ ${v.rPlay && html`
   </div>`}
   <div class="pg-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:18px;align-items:stretch;">
    <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:540px;height:66vh;">
-    <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;">
+    <svg viewBox=${v.pgViewBox} preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;" ref=${el => this.watchCanvas(el, () => this.pgKey())}>
      <defs><marker id="ah-pg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
      ${v.pgEdges.map(e => html`<g>
-       <line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-pg)"></line>
+       ${e.loop
+         ? html`<path d=${e.path} fill="none" stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-pg)"></path>`
+         : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-pg)"></line>`}
        <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="10.5" font-style="italic" fill="#ffffff" fill-opacity="0.75" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
       </g>`)}
      ${v.pgNodes.map(n => html`<g style="cursor:grab;">
@@ -1388,10 +1560,12 @@ ${v.rMe && html`
      </div>
     </div>
     <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:500px;height:64vh;margin-top:20px;">
-     <svg viewBox="0 0 980 640" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;">
+     <svg viewBox=${v.meViewBox} preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;" ref=${el => this.watchCanvas(el, () => 'me')}>
       <defs><marker id="ah-me" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker></defs>
       ${v.meEdges.map(e => html`<g>
-        <line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-me)"></line>
+        ${e.loop
+          ? html`<path d=${e.path} fill="none" stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-me)"></path>`
+          : html`<line x1=${e.x1} y1=${e.y1} x2=${e.x2} y2=${e.y2} stroke="#ffffff" stroke-opacity=${e.o} stroke-width=${e.w} marker-end="url(#ah-me)"></line>`}
         <text x=${e.mx} y=${e.my} text-anchor="middle" font-size="10.5" font-style="italic" fill="#ffffff" fill-opacity="0.75" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${e.lbl}</text>
        </g>`)}
       ${v.meNodes.map(n => html`<g style="cursor:grab;">

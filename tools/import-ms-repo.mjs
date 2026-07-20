@@ -225,6 +225,7 @@ for (const slug of Object.keys(bases)) {
 // merges, the same slug arrives from upstream and the local copy is skipped —
 // upstream becomes the source of truth the moment it accepts the contribution.
 console.log('community:');
+const zhSidecarErrors = [];
 const LOCAL_COM = join(new URL('..', import.meta.url).pathname, 'local-catalogue', 'community');
 const comRoots = [join(REPO, 'catalogue', 'community'), LOCAL_COM].filter(r => existsSync(r));
 const community = [];
@@ -237,12 +238,35 @@ comRoots.forEach(comDir => readdirSync(comDir).filter(d => statSync(join(comDir,
     const slug = 'c-' + name;
     if (comSeen.has(slug)) { console.log(`  (skip ${author}/${name}: slug ${slug} already imported — upstream copy wins)`); return; }
     comSeen.add(slug);
+    // Optional 中文 sidecar next to the RDF (our own contributions only): full
+    // class labels + teaching descriptions + verb translations. Merged into the
+    // generated JSON; the upstream PR files stay pure EN. Coverage failures are
+    // COLLECTED, not thrown — early exits here have destroyed translations before.
+    const zhSidecarPath = rdf.replace(/\.rdf$/, '.zh.json');
+    let zhSidecar = null;
+    if (existsSync(zhSidecarPath)) {
+      try { zhSidecar = JSON.parse(readFileSync(zhSidecarPath, 'utf8')); }
+      catch (err) { zhSidecarErrors.push(`${slug}: unparseable zh sidecar — ${err.message}`); }
+    }
     const p = parseRdf(readFileSync(rdf, 'utf8'), rdf);
     if (!p.n.length) { console.log(`  !! ${author}/${name}: no classes parsed — listed with RDF link only`); }
     const dst = join(SITE, 'catalogue', 'community', author, name); mkdirSync(dst, { recursive: true });
     copyFileSync(rdf, join(dst, basename(rdf)));
     if (existsSync(join(dir, 'metadata.json'))) copyFileSync(join(dir, 'metadata.json'), join(dst, 'metadata.json'));
-    writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: p.n, e: p.e }, steps: [] }));
+    let verbsZh;
+    if (zhSidecar) {
+      const zc = zhSidecar.classes || {}, zv = zhSidecar.verbs || {};
+      p.n.forEach(n => {
+        const z = zc[n.id];
+        if (!z || !z.l || !z.d) { zhSidecarErrors.push(`${slug}: class '${n.id}' missing zh label/desc`); return; }
+        n.zh = z.l; n.zhDesc = z.d;
+      });
+      const usedVerbs = [...new Set(p.e.map(e => e.lbl))];
+      usedVerbs.forEach(v => { if (!zv[v]) zhSidecarErrors.push(`${slug}: verb '${v}' missing zh`); });
+      Object.keys(zv).forEach(v => { if (!usedVerbs.includes(v)) zhSidecarErrors.push(`${slug}: zh verb '${v}' matches no edge (typo?)`); });
+      verbsZh = zv;
+    }
+    writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: p.n, e: p.e }, steps: [], ...(verbsZh ? { verbsZh } : {}) }));
     community.push({
       slug, group: 'community', name: md.name || name, desc: md.description || '',
       nameZh: (ZH[slug] || {}).n || '', domainZh: (ZH[slug] || {}).d || '', descZh: (ZH[slug] || {}).z || '',
@@ -344,6 +368,12 @@ if (unresolvedEmbeds.length) {
 // all 61 of them — which is exactly what happened while testing this check.
 const staleZh = Object.keys(ZH).filter(s => !ordered.some(c => c.slug === s));
 if (staleZh.length) console.warn('  !! zh entries with no matching ontology (typo?): ' + staleZh.join(', '));
+
+if (zhSidecarErrors.length) {
+  console.error('\nFAIL: zh sidecar coverage (' + zhSidecarErrors.length + '):');
+  zhSidecarErrors.forEach(e => console.error('  !! ' + e));
+  process.exit(1);
+}
 
 const untranslated = ordered.filter(c => !c.nameZh || !c.domainZh || !c.descZh);
 if (untranslated.length) {
