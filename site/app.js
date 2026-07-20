@@ -713,6 +713,7 @@ class App extends Component {
     const inGroup = (g) => CATALOG.filter(c => c.group === 'official' && (g === 'labs' ? LAB_SLUGS.includes(c.slug) : !LAB_SLUGS.includes(c.slug))).filter(match);
     const pgGroups = [
       { key: 'personal', n: s.groups.personal, items: (!q || s.play.pickerMaya.toLowerCase().includes(q) || 'maya'.includes(q)) ? [pill('maya', s.play.pickerMaya)] : [] },
+      { key: 'teamapex', n: s.groups.teamapex, items: CATALOG.filter(c => c.group === 'teamapex').filter(match).map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) },
       { key: 'official', n: s.groups.official, items: inGroup('official').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) },
       { key: 'labs', n: s.groups.labs, items: inGroup('labs').map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) },
       { key: 'community', n: s.groups.community, items: CATALOG.filter(c => c.group === 'community').filter(match).map(c => pill(c.slug, (c.icon ? c.icon + ' ' : '') + catName(c))) }

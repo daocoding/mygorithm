@@ -62,7 +62,8 @@ const ZH = {
   'c-university-class-search':                { n: '高校排课与选课检索', d: '教育', z: '学生查一门课时，背后要串起的东西：课程与开课、班次与学期、授课教师、上课时间规律，以及校区、楼宇与教室。' },
 
   // ---- our own contributions (source in local-catalogue/, PR'd upstream) ----
-  'c-elements-of-software':                   { n: '软件元素', d: '软件', z: '任何 SaaS 产品的通用骨架，用本体的纪律来建模：人、组织与智能体同为参与方（Party）；Lead 与 Customer 是参与方扮演的角色，而非类；任务自嵌套；订阅、账单、付款连成一条链；视图、自动化、权限与审计记录都是一等实体。' }
+  'c-elements-of-software':                   { n: '软件元素', d: '软件', z: '任何 SaaS 产品的通用骨架，用本体的纪律来建模：人、组织与智能体同为参与方（Party）；Lead 与 Customer 是参与方扮演的角色，而非类；任务自嵌套；订阅、账单、付款连成一条链；视图、自动化、权限与审计记录都是一等实体。' },
+  'c-elements-of-thinking':                   { n: '思维元素', d: '思维', z: 'Paul–Elder 批判性思维框架的本体：每一次思考都带着八个思维要素——目的、问题、信息、推断、概念、假设、推论与后果、视角；九条思维标准衡量它们的质量；坚持运用标准，长出八种思维品格。含六阶段成长阶梯与每种品格所顶替的恶习。' }
 };
 
 // Display order: the six classics, then the labs, then community (a-z).
@@ -248,6 +249,13 @@ console.log('community:');
 const zhSidecarErrors = [];
 const LOCAL_COM = join(new URL('..', import.meta.url).pathname, 'local-catalogue', 'community');
 const comRoots = [join(REPO, 'catalogue', 'community'), LOCAL_COM].filter(r => existsSync(r));
+// Our own contributions live under Team Apex (登峰团队) on this site, keyed by
+// which slugs local-catalogue declares — NOT by which root supplied the files,
+// so the grouping survives the day an upstream PR merges and its copy wins.
+const ownSlugs = new Set(existsSync(LOCAL_COM)
+  ? readdirSync(LOCAL_COM).filter(a => statSync(join(LOCAL_COM, a)).isDirectory())
+      .flatMap(a => readdirSync(join(LOCAL_COM, a)).filter(n => statSync(join(LOCAL_COM, a, n)).isDirectory()).map(n => 'c-' + n))
+  : []);
 const community = [];
 const comSeen = new Set();
 comRoots.forEach(comDir => readdirSync(comDir).filter(d => statSync(join(comDir, d)).isDirectory()).forEach(author => {
@@ -300,7 +308,7 @@ comRoots.forEach(comDir => readdirSync(comDir).filter(d => statSync(join(comDir,
     }
     writeFileSync(join(SITE, 'gen', 'onto', slug + '.json'), JSON.stringify({ final: { n: p.n, e: p.e }, steps: [], ...(verbsZh ? { verbsZh } : {}), ...(clusters ? { clusters } : {}) }));
     community.push({
-      slug, group: 'community', name: md.name || name, desc: md.description || '',
+      slug, group: ownSlugs.has(slug) ? 'teamapex' : 'community', name: md.name || name, desc: md.description || '',
       nameZh: (ZH[slug] || {}).n || '', domainZh: (ZH[slug] || {}).d || '', descZh: (ZH[slug] || {}).z || '',
       icon: md.icon || '', category: md.category || '', author: md.author || author,
       entities: p.n.length, relationships: p.e.length, stepCount: 0,

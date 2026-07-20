@@ -86,7 +86,7 @@ export const STR = {
       mayaDesc: 'One knowledge worker, fully mapped. Click any node to read it; drag to rearrange; toggle kinds below.',
       catDescSuffix: ' Labels stay on — read the verbs.',
       info: (n, e, g) => n + ' entity types · ' + e + ' relationships · ' +
-        (g === 'community' ? 'Community contribution to' : 'Official sample from') +
+        (g === 'teamapex' ? 'Team Apex contribution to' : g === 'community' ? 'Community contribution to' : 'Official sample from') +
         ' the open-source Ontology Playground (MIT)',
       pickerMaya: 'Maya — personal',
       nothing: 'Nothing selected.',
@@ -139,7 +139,7 @@ export const STR = {
       coachDl: 'Coach Pack downloaded — paste it to any agent.'
     },
     confirmErase: 'Erase your mygorithm and start again?',
-    groups: { personal: 'Personal', official: 'Official', labs: 'Labs', community: 'Community' },
+    groups: { personal: 'Personal', teamapex: 'Team Apex', official: 'Official', labs: 'Labs', community: 'Community' },
     pg: {
       search: 'Filter maps…', none: 'No map matches that.', loading: 'Loading…',
       steps: 'Build step', full: 'Full',
@@ -235,7 +235,7 @@ export const STR = {
       mayaDesc: '一位知识工作者，完整成图。点击节点读它的属性；拖动重新排布；用下方的类别开关筛选。',
       catDescSuffix: ' 标签常亮——请读那些动词。',
       info: (n, e, g) => n + ' 种实体 · ' + e + ' 条关系 · 开源 Ontology Playground ' +
-        (g === 'community' ? '社区贡献' : '官方样本') + '（MIT，保留英文原文）',
+        (g === 'teamapex' ? '登峰团队贡献' : g === 'community' ? '社区贡献' : '官方样本') + '（MIT，保留英文原文）',
       pickerMaya: '玛雅 — 个人',
       nothing: '尚未选中。',
       hintMaya: '点击节点，读它的属性和线。试试「好奇」——看看它在指引什么。',
@@ -287,7 +287,7 @@ export const STR = {
       coachDl: '教练包已下载——把它交给任何一个智能体。'
     },
     confirmErase: '抹去你的 mygorithm，重新开始？',
-    groups: { personal: '个人', official: '官方', labs: '实验室', community: '社区' },
+    groups: { personal: '个人', teamapex: '登峰团队', official: '官方', labs: '实验室', community: '社区' },
     pg: {
       search: '筛选地图……', none: '没有匹配的地图。', loading: '加载中……',
       steps: '构建步骤', full: '完整',

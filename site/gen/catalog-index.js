@@ -232,7 +232,7 @@ export const CATALOG = [
  },
  {
   "slug": "c-elements-of-software",
-  "group": "community",
+  "group": "teamapex",
   "name": "Elements of Software",
   "desc": "The essential entities of any SaaS product, modeled with ontological discipline: people, organizations and software agents as interchangeable Parties; Lead and Customer as roles a Party plays rather than entity types; one Task that nests; the subscription-invoice-payment chain; and saved views, automations, permissions and the audit trail as first-class records.",
   "nameZh": "软件元素",
@@ -245,6 +245,22 @@ export const CATALOG = [
   "relationships": 27,
   "stepCount": 0,
   "rdf": "catalogue/community/daocoding/elements-of-software/elements-of-software.rdf"
+ },
+ {
+  "slug": "c-elements-of-thinking",
+  "group": "teamapex",
+  "name": "Elements of Thinking",
+  "desc": "An ontology of the Paul-Elder critical thinking framework (Richard Paul and Linda Elder, Foundation for Critical Thinking): every act of reasoning carries eight elements of thought - purpose, question, information, inference, concepts, assumptions, implications, point of view; nine intellectual standards measure their quality; practicing the standards develops eight intellectual traits. Includes the six-stage development ladder and each trait's opposing vice.",
+  "nameZh": "思维元素",
+  "domainZh": "思维",
+  "descZh": "Paul–Elder 批判性思维框架的本体：每一次思考都带着八个思维要素——目的、问题、信息、推断、概念、假设、推论与后果、视角；九条思维标准衡量它们的质量；坚持运用标准，长出八种思维品格。含六阶段成长阶梯与每种品格所顶替的恶习。",
+  "icon": "🧠",
+  "category": "education",
+  "author": "daocoding",
+  "entities": 12,
+  "relationships": 14,
+  "stepCount": 0,
+  "rdf": "catalogue/community/daocoding/elements-of-thinking/elements-of-thinking.rdf"
  },
  {
   "slug": "c-emergency-management-agency",

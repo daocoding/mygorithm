@@ -1,0 +1,39 @@
+{
+  "comment": "中文 layer for Elements of Thinking. Framework by Richard Paul & Linda Elder (Foundation for Critical Thinking); labels follow the established 思维元素 translation tradition, descriptions dual-authored.",
+  "classes": {
+    "reasoning": { "l": "思考", "d": "一次把事情想明白的行动——一个论证、一个决定、一次诊断、一份计划。只要它发生，八个思维要素就都在场，说没说出来都在。把它们点名，思考就变得可以检视。" },
+    "thinker": { "l": "思考者", "d": "思考的那个人。标准由思考者来运用；品格在思考者身上生长。stage 属性记录 Paul–Elder 的成长阶梯，从不自觉到大师——这架梯子谁都能爬，也没有人生在顶端。" },
+    "purpose": { "l": "目的", "d": "思考是为了什么。每一次思考都在为某个目标服务；目标不说出口，思考照样为它服务——只是无人问责。explicit 标记问的是：说出来了吗？" },
+    "question": { "l": "问题", "d": "当下要回答的问题。Paul 与 Elder 区分三类：事实问题（只有一个对答案）、偏好问题（有多少口味就有多少答案）、判断问题（答案有优劣，靠论证分高下）。多数僵住的争论，是两个人对桌上问题的种类各执一词。" },
+    "information": { "l": "信息", "d": "思考所依据的数据、事实、观察与经验。上游未经核实的信息，会变成下游信心十足的错误——标准对它发问：准确吗？相关吗？够吗？" },
+    "inference": { "l": "推断", "d": "从手上已有的，跳到你所下结论的那一步——阐释也算在内。推断的可靠程度，不会超过它所站立的假设；checked 标记问的是：这一跳本身被检查过吗？" },
+    "concept": { "l": "概念", "d": "思考所借助的想法、理论、定义与模型。用一个你说不清定义的概念，等于借了一件你握不住的工具——defined 标记就是为了这份诚实。" },
+    "assumption": { "l": "假设", "d": "被视作理所当然的东西。每次思考都立足于一些假设；危险不在于有，而在于不知道哪几条在承重。examined 标记：这一条被拿到亮处看过吗？" },
+    "implication": { "l": "推论与后果", "d": "思考一旦被接受，会通向哪里——不管想不想要，后果都会跟着来。预见到或没预见到，它们都会到；提前想清楚，总比事后收拾便宜。" },
+    "pointofview": { "l": "视角", "d": "思考出发的立足点——一个框架照亮一些东西，也遮住另一些。没有无框架的思考。alternativesConsidered 这个数字是诚实计：真正试过几个别的视角？" },
+    "intellectualstandard": { "l": "思维标准", "d": "可以架在任何思考、任何要素上的一把尺：清晰、准确、精确、相关、深度、广度、逻辑、重要性、公正。每条标准都带一个追问——能展开说说吗？怎么核实？推得出来吗？——起作用的是追问，不是名字。" },
+    "intellectualtrait": { "l": "思维品格", "d": "把标准练成习惯之后长出来的品格：谦逊、勇气、共情、自主、正直、坚毅、信理、公心。每一种美德都在顶替一种恶习——谦逊顶替傲慢，勇气顶替怯懦。品格，是坚持运用标准的复利。" }
+  },
+  "verbs": {
+    "performs": "进行",
+    "pursues": "带着",
+    "addresses": "回应",
+    "draws on": "依据",
+    "draws": "得出",
+    "thinks with": "借助",
+    "rests on": "立足于",
+    "leads to": "引向",
+    "proceeds from": "出自",
+    "answers": "回答",
+    "measures": "衡量",
+    "applies": "运用",
+    "develops": "养成",
+    "steadies": "稳固"
+  },
+  "clusters": [
+    { "en": "Core", "zh": "核心", "ids": ["reasoning", "thinker"] },
+    { "en": "Elements of Thought", "zh": "思维要素", "ids": ["purpose", "question", "information", "inference", "concept", "assumption", "implication", "pointofview"] },
+    { "en": "Standards", "zh": "思维标准", "ids": ["intellectualstandard"] },
+    { "en": "Traits", "zh": "思维品格", "ids": ["intellectualtrait"] }
+  ]
+}
