@@ -147,6 +147,49 @@ class App extends Component {
       nodes[i].vx = 0; nodes[i].vy = 0;
     }
   }
+  // The full pipeline for any interactive graph: four deterministic stress
+  // seeds, a short force settle for label spacing, keep the measured best,
+  // then hill-climb residual crossings away. Catalogue maps, Maya, and the
+  // first weave of Your Mygorithm all pass through here — one engine.
+  optimizeSim(build, seedStr) {
+    let seed = 0; for (const ch of seedStr) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let best = null, bestScore = Infinity;
+    for (let k = 0; k < 4; k++) {
+      const s = build();
+      this.stressLayout(s.nodes, s.edges, s.w, s.h, mulberry(seed + k * 7919));
+      s.nodes.forEach(n => { n.lw = this.labelW(n); });
+      s.alpha = 0.35;
+      for (let t = 0; t < 50 && s.alpha > 0.006; t++) this.tick(s);
+      const sc = this.layoutScore(s);
+      if (sc < bestScore) { bestScore = sc; best = s; }
+      if (sc === 0) break;
+    }
+    if (bestScore > 0) {
+      this.swapRefine(best, 220, mulberry(seed ^ 0x9e3779b9));
+      best.alpha = 0.12;
+      for (let t = 0; t < 12 && best.alpha > 0.006; t++) this.tick(best);
+    }
+    best.alpha = 0.08;
+    return best;
+  }
+  // A layout the user arranged by hand beats anything we compute; a schema
+  // that changed since the save (re-import, new nodes) voids it.
+  restoredSim(key, build) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('mygorithm.layout.' + key) || 'null'); } catch (err) {}
+    if (!saved) return null;
+    const s = build();
+    let covered = 0;
+    s.nodes.forEach(n => { const p = saved[n.id]; if (p) { n.x = p[0] * s.w; n.y = p[1] * s.h; covered++; } });
+    if (covered === s.nodes.length) { s.alpha = 0.03; return s; }
+    try { localStorage.removeItem('mygorithm.layout.' + key); } catch (err) {}
+    return null;
+  }
+  buildPlaySim() {
+    const build = () => this.mkSim(MAYA.n, MAYA.e, 980, this.worldH || 640);
+    return this.restoredSim('play', build) || this.optimizeSim(build, 'maya');
+  }
   // Hill-climb residual crossings out: try swapping node pairs, keep a swap
   // only when the measured score improves. Forces can't escape a local
   // minimum where two nodes sit on the wrong sides; a swap can.
@@ -342,7 +385,7 @@ class App extends Component {
     // A hand-untangled catalogue map is work worth keeping: persist positions
     // (normalized, so world reshapes survive) per map+step, per browser.
     if (d.moved) {
-      const entry = Object.entries(this.sims).find(([k, sim]) => sim === d.s && k.startsWith('pg-'));
+      const entry = Object.entries(this.sims).find(([k, sim]) => sim === d.s && (k.startsWith('pg-') || k === 'play'));
       if (entry) {
         try {
           const pos = {}; d.s.nodes.forEach(n => { pos[n.id] = [+(n.x / d.s.w).toFixed(4), +(n.y / d.s.h).toFixed(4)]; });
@@ -354,8 +397,8 @@ class App extends Component {
   relayoutCat() {
     const pk = this.pgKey();
     try { localStorage.removeItem('mygorithm.layout.' + pk); } catch (err) {}
-    delete this.sims[pk];
-    this.ensureCat(this.state.pgId, this.state.catStep);
+    if (pk === 'play') this.sims.play = this.buildPlaySim();
+    else { delete this.sims[pk]; this.ensureCat(this.state.pgId, this.state.catStep); }
     this.forceUpdate();
   }
 
@@ -364,7 +407,7 @@ class App extends Component {
   componentDidMount() {
     this.sims.hero = this.mkSim(HERO.n, HERO.e, 760, 560);
     this.buildLessonSim(this.state.lessonId);
-    this.sims.play = this.mkSim(MAYA.n, MAYA.e, 980, 640);
+    this.sims.play = this.buildPlaySim();
     try { const s = JSON.parse(localStorage.getItem('mygorithm.v1') || 'null'); if (s && s.nodes && s.nodes.length) { this.sims.me = this.simFrom(s); this.setState({ me: s }); } } catch (err) {}
     this._mv = (e) => this.onMove(e);
     this._up = () => this.onUp();
@@ -476,42 +519,8 @@ class App extends Component {
     // Author's ont:color is provenance (legibility-adapted at import); the
     // palette only covers maps whose author chose none.
     const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: n.c || PAL[i % PAL.length] }));
-    // A layout the user untangled by hand wins over anything we compute.
-    const layoutKey = 'mygorithm.layout.' + this.pgKey(slug, step);
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(layoutKey) || 'null'); } catch (err) {}
-    if (saved) {
-      const s = this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
-      let covered = 0;
-      s.nodes.forEach(n => { const p = saved[n.id]; if (p) { n.x = p[0] * s.w; n.y = p[1] * s.h; covered++; } });
-      if (covered === s.nodes.length) {
-        s.alpha = 0.03;
-        s.verbsZh = data.verbsZh || null; s.clusters = data.clusters || null;
-        return s;
-      }
-      // schema changed since the save (re-import added nodes) — fall through
-      try { localStorage.removeItem(layoutKey); } catch (err) {}
-    }
-    // Deterministic per-map seeds: same map, same good layout, every visit.
-    let seed = 0; for (const ch of slug) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-    const mulberry = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    let best = null, bestScore = Infinity;
-    for (let k = 0; k < 4; k++) {
-      const s = this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
-      this.stressLayout(s.nodes, s.edges, s.w, s.h, mulberry(seed + k * 7919));
-      s.nodes.forEach(n => { n.lw = this.labelW(n); });
-      s.alpha = 0.35;
-      for (let t = 0; t < 50 && s.alpha > 0.006; t++) this.tick(s);
-      const sc = this.layoutScore(s);
-      if (sc < bestScore) { bestScore = sc; best = s; }
-      if (sc === 0) break;
-    }
-    if (bestScore > 0) {
-      this.swapRefine(best, 220, mulberry(seed ^ 0x9e3779b9));
-      best.alpha = 0.12;
-      for (let t = 0; t < 12 && best.alpha > 0.006; t++) this.tick(best);
-    }
-    best.alpha = 0.08;
+    const build = () => this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
+    const best = this.restoredSim(this.pgKey(slug, step), build) || this.optimizeSim(build, slug);
     best.verbsZh = data.verbsZh || null;
     best.clusters = data.clusters || null;
     return best;
@@ -629,7 +638,7 @@ class App extends Component {
     p.habit.forEach((l, i) => { const id = add('habit', l, i); eds.push({ from: id, to: 'role-' + (i % p.role.length), lbl: 'sustains' }); });
     p.skill.forEach((l, i) => { const id = add('skill', l, i); eds.push(p.goal.length ? { from: id, to: 'goal-' + (i % p.goal.length), lbl: 'serves' } : { from: id, to: 'role-' + (i % p.role.length), lbl: 'serves' }); });
     p.person.forEach((l, i) => { const id = add('person', l, i); eds.push({ from: id, to: 'role-' + (i % p.role.length), lbl: 'shares' }); });
-    this.sims.me = this.mkSim(nds, eds, 980, 640);
+    this.sims.me = this.optimizeSim(() => this.mkSim(nds, eds, 980, this.worldH || 640), 'me-' + nds.length);
     const me = { nodes: this.sims.me.nodes.map(n => ({ id: n.id, type: n.type, label: n.label, r: n.r, x: Math.round(n.x), y: Math.round(n.y) })), edges: eds.map(e => ({ from: e.from, to: e.to, lbl: e.lbl, len: e.len })), att, ts: Date.now() };
     try { localStorage.setItem('mygorithm.v1', JSON.stringify(me)); } catch (err) {}
     this.setState({ me, meSel: null, connect: false, linkFrom: null });
@@ -977,7 +986,7 @@ class App extends Component {
       pgStepsLbl: s.pg.steps, pgStepHint: s.pg.stepHint, pgOfficialNote: s.pg.officialNote,
       pgAuthor: (curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : '',
       pgRdf: curCat ? curCat.rdf : '', pgRdfLbl: s.pg.rdfLink,
-      pgRelayoutOn: !!curCat, pgRelayoutLbl: s.pg.relayout, onRelayout: () => this.relayoutCat(),
+      pgRelayoutOn: true, pgRelayoutLbl: s.pg.relayout, onRelayout: () => this.relayoutCat(),
       pgLoading: !!curCat && !this.sims[pk], pgLoadingLbl: s.pg.loading,
       pgViewBox: (sim => `0 0 ${sim ? sim.w : 980} ${sim ? sim.h : 640}`)(this.sims[pk]),
       pgTitle: curCat ? catName(curCat) + '.' : s.play.mayaTitle,
