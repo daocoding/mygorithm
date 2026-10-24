@@ -69,3 +69,8 @@ Porkbun mail-forwarding MX/SPF records left untouched.
   (served at `/NOTICE.txt`). mygorithm is an independent project, unaffiliated with
   Microsoft or Halter.
 - User maps never leave the browser (localStorage `mygorithm.v1`; RDF export is client-side).
+
+## License
+
+[MIT](LICENSE). Third-party content (Microsoft's Ontology Playground, MIT; Preact, MIT; htm, Apache-2.0)
+keeps its own notices in [site/NOTICE.txt](site/NOTICE.txt).
