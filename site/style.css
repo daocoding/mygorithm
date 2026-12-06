@@ -122,8 +122,30 @@ input::placeholder { color: rgba(255,255,255,0.32); }
   .mod-side   { position: static !important; }
 }
 
+.krier-frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.krier-nest-narrow { display: none; }
+
+@media (max-width: 800px) {
+  .krier-frames { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 700px) {
-  .nav-tabs { gap: 14px !important; overflow-x: auto; }
+  /* The bar is a flex row with a growing spacer. Without a shrinkable tab
+     strip, Chinese labels push the language button past the screen edge,
+     and the page itself refuses horizontal scroll. */
+  nav > div { gap: 8px !important; padding: 0 12px !important; }
+  nav > div > div:not(.nav-tabs) { display: none !important; }
+  .nav-tabs {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    gap: 12px !important;
+    -webkit-overflow-scrolling: touch;
+  }
   .nav-tabs button { font-size: 13px !important; }
+  nav .btn-white { padding: 6px 12px !important; }
   .toast { white-space: normal !important; max-width: calc(100vw - 40px); text-align: center; }
+  .krier-nest-wide { display: none; }
+  .krier-nest-narrow { display: flex; flex-direction: column; gap: 8px; }
+  .pg-grid { gap: 14px !important; }
 }

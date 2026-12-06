@@ -69,6 +69,7 @@ Porkbun mail-forwarding MX/SPF records left untouched.
   (served at `/NOTICE.txt`). mygorithm is an independent project, unaffiliated with
   Microsoft or Halter.
 - User maps never leave the browser (localStorage `mygorithm.v1`; RDF export is client-side).
+- The Playground includes a study map of Sébastien Krier, *Intelligence as a Resource* (2026, [arXiv:2612.04545](https://arxiv.org/abs/2612.04545), CC BY 4.0): `#/play/c-intelligence-as-a-resource`. Summaries are paraphrases with page references. Notes a visitor writes stay in `localStorage` (`mygorithm.krier.v1`).
 
 ## License
 

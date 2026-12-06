@@ -4,6 +4,8 @@
 // ontology schemas stay in English for fidelity to the reproduced source —
 // only the framing around them is translated.
 
+import { KRIER_COPY } from './krier.js';
+
 // Graph verbs: stored canonically in English (data + RDF stay stable);
 // translated at display time. 遵循/滋养/同担 chosen so the arrow's direction
 // reads naturally in Chinese.
@@ -162,7 +164,8 @@ export const STR = {
       openInPg: 'Open this map in the Playground →',
       done: 'Path complete.', doneP: 'You have read the whole path. The maps stay in the Playground whenever you want them.',
       ownSchool: 'mygorithm’s own school', ownSchoolP: 'Six lessons that turn ontology on you, not on a business.'
-    }
+    },
+    krier: KRIER_COPY.en
   },
 
   zh: {
@@ -312,7 +315,8 @@ export const STR = {
       openInPg: '在游乐场打开这张图 →',
       done: '路径完成。', doneP: '你已读完整条路径。这些地图会一直留在游乐场，随时可以回来拆解。',
       ownSchool: 'mygorithm 自己的学堂', ownSchoolP: '六节课，把本体论用在你自己身上，而不是一门生意上。'
-    }
+    },
+    krier: KRIER_COPY.zh
   }
 };
 

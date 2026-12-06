@@ -1,0 +1,8 @@
+{
+  "name": "Intelligence as a Resource",
+  "description": "Sébastien Krier (2026) sets two ontologies of artificial intelligence side by side: the dominant creature or unitary-agent frame, and intelligence as a resource, from Drexler’s Comprehensive AI Services and Drexler and Miller’s agoric open systems. The map carries the canonical concepts — singleton, instrumental convergence, preference stability, evolutionary competition, recursive self-improvement, solving alignment — plus the CAIS precepts and Figure 1’s nested layers of control.",
+  "icon": "🧭",
+  "category": "technology",
+  "tags": ["ai", "cais", "governance", "drexler", "krier", "agoric"],
+  "author": "mygorithm"
+}
