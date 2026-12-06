@@ -39,3 +39,21 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Study map — Intelligence as a Resource
+--------------------------------------
+
+The playground entry "Intelligence as a Resource" is an original ontology and
+paraphrase of Sébastien Krier, "Intelligence as a Resource: How exactly should
+we think about artificial intelligence?" (2026), arXiv:2612.04545.
+
+  https://arxiv.org/abs/2612.04545
+  https://github.com/sebkrier/intelligence-as-a-resource
+
+The arXiv record is licensed CC BY 4.0:
+  https://creativecommons.org/licenses/by/4.0/
+
+Sentences in the playground are short paraphrases with page references. They
+are not quotations of the paper. The paper states that its views are the
+author's own and do not necessarily reflect his employer. The nested-control
+view redraws the five layer names from Figure 1; it is not a copy of the figure.

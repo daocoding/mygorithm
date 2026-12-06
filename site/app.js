@@ -8,6 +8,7 @@ import { html, render, Component } from './vendor/preact-htm.module.js';
 import { T, VERBS, PAL, SUG, SUG_ZH, LESSONS, LESSONS_LATER, LESSON_LIB, MAYA, HERO } from './data.js';
 import { buildCoachPack } from './coachpack.js';
 import { STR, VERB_ZH, initialLang } from './i18n.js';
+import { KRIER_SLUG, KRIER_LENS, KRIER_LINKS } from './krier.js';
 import { CATALOG } from './gen/catalog-index.js';
 import { COURSES } from './gen/learn.js';
 import { renderMarkdown } from './markdown.js';
@@ -44,7 +45,8 @@ class App extends Component {
       lessonStep: 0, quiz: {}, sel: 'cur', hidden: {}, pgId: h.route === 'play' && h.a ? h.a : 'maya', buildStep: 0,
       picks: { role: [], value: [], habit: [], skill: [], person: [], goal: [] },
       ins: { role: '', value: '', habit: '', skill: '', person: '', goal: '' },
-      att: {}, me: null, connect: false, linkFrom: null, verb: 'relates to', meSel: null, toast: ''
+      att: {}, me: null, connect: false, linkFrom: null, verb: 'relates to', meSel: null, toast: '',
+      krierView: 'map', krierLens: 'both', krierNotes: {}, krierPick: null
     };
     this.sims = {};
     this.onto = {};   // slug → parsed ontology json (lazy)
@@ -409,6 +411,10 @@ class App extends Component {
     this.buildLessonSim(this.state.lessonId);
     this.sims.play = this.buildPlaySim();
     try { const s = JSON.parse(localStorage.getItem('mygorithm.v1') || 'null'); if (s && s.nodes && s.nodes.length) { this.sims.me = this.simFrom(s); this.setState({ me: s }); } } catch (err) {}
+    try {
+      const raw = JSON.parse(localStorage.getItem('mygorithm.krier.v1') || 'null');
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) this.setState({ krierNotes: raw });
+    } catch (err) {}
     this._mv = (e) => this.onMove(e);
     this._up = () => this.onUp();
     this._hc = () => this.onHashChange();
@@ -507,19 +513,36 @@ class App extends Component {
   /* ---------- playground ---------- */
 
   // sim key encodes the step so each build stage keeps its own layout
-  pgKey(id, step) {
+  pgKey(id, step, lens) {
     id = id === undefined ? this.state.pgId : id;
     step = step === undefined ? this.state.catStep : step;
     if (id === 'maya') return 'play';
-    return 'pg-' + id + (step == null ? '' : ':' + step);
+    let key = 'pg-' + id + (step == null ? '' : ':' + step);
+    // Each lens of the Krier map keeps its own layout: filtering after the
+    // fact would leave holes where the other frame used to sit.
+    if (id === KRIER_SLUG) {
+      const L = lens || this.state.krierLens;
+      if (L && L !== 'both') key += '@' + L;
+    }
+    return key;
   }
-  buildCatSim(slug, step) {
+  buildCatSim(slug, step, lens) {
     const data = this.onto[slug]; if (!data) return null;
     const src = (step != null && data.steps && data.steps[step]) ? data.steps[step] : data.final;
     // Author's ont:color is provenance (legibility-adapted at import); the
     // palette only covers maps whose author chose none.
-    const defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: n.c || PAL[i % PAL.length] }));
-    const build = () => this.mkSim(defs.map(d => Object.assign({}, d)), src.e, 980, this.worldH || 640);
+    let defs = src.n.map((n, i) => Object.assign({}, n, { type: 'ent', r: 15, c: n.c || PAL[i % PAL.length] }));
+    let edges = src.e;
+    if (slug === KRIER_SLUG) {
+      const L = lens || this.state.krierLens;
+      if (L && L !== 'both') {
+        const keep = (nid) => { const g = KRIER_LENS[nid]; return !g || g === 'canon' || g === L; };
+        defs = defs.filter(d => keep(d.id));
+        const ids = {}; defs.forEach(d => { ids[d.id] = 1; });
+        edges = edges.filter(e => ids[e.from] && ids[e.to]);
+      }
+    }
+    const build = () => this.mkSim(defs.map(d => Object.assign({}, d)), edges, 980, this.worldH || 640);
     const best = this.restoredSim(this.pgKey(slug, step), build) || this.optimizeSim(build, slug);
     best.verbsZh = data.verbsZh || null;
     best.clusters = data.clusters || null;
@@ -531,7 +554,12 @@ class App extends Component {
     if (this.onto[slug]) { this.sims[k] = this.buildCatSim(slug, step); return Promise.resolve(); }
     return fetch('./gen/onto/' + slug + '.json' + ASSET_V)
       .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(j => { this.onto[slug] = j; this.sims[k] = this.buildCatSim(slug, step); this.forceUpdate(); })
+      .then(j => {
+        this.onto[slug] = j;
+        const key = this.pgKey(slug, step);
+        this.sims[key] = this.buildCatSim(slug, step);
+        this.forceUpdate();
+      })
       .catch(err => { console.warn('ontology load failed', slug, err); this.notify(this.S().pg.none); });
   }
   switchPg(slug, step) {
@@ -544,6 +572,33 @@ class App extends Component {
     const st = step === undefined ? (entry && entry.stepCount ? entry.stepCount - 1 : null) : step;
     this.setState({ pgId: slug, catStep: st, sel: null, hidden: {} });
     this.ensureCat(slug, st);
+  }
+  setKrierView(view) { this.setState({ krierView: view, krierPick: null }); }
+  setKrierLens(lens) {
+    if (this.state.pgId === KRIER_SLUG && this.onto[KRIER_SLUG]) {
+      const k = this.pgKey(KRIER_SLUG, this.state.catStep, lens);
+      if (!this.sims[k]) this.sims[k] = this.buildCatSim(KRIER_SLUG, this.state.catStep, lens);
+    }
+    const sel = this.state.sel;
+    const g = sel && KRIER_LENS[sel];
+    const keep = !sel || lens === 'both' || g === 'canon' || g === lens;
+    this.setState({ krierLens: lens, sel: keep ? sel : null });
+  }
+  showKrierOnMap(id) {
+    const g = KRIER_LENS[id];
+    const lens = !g || g === 'canon' ? 'both' : g;
+    if (this.onto[KRIER_SLUG]) {
+      const k = this.pgKey(KRIER_SLUG, this.state.catStep, lens);
+      if (!this.sims[k]) this.sims[k] = this.buildCatSim(KRIER_SLUG, this.state.catStep, lens);
+    }
+    this.setState({ krierView: 'map', krierLens: lens, krierPick: null, sel: id });
+  }
+  setKrierNote(key, value) {
+    const notes = { ...this.state.krierNotes };
+    if (String(value || '').trim()) notes[key] = String(value).slice(0, 800);
+    else delete notes[key];
+    try { localStorage.setItem('mygorithm.krier.v1', JSON.stringify(notes)); } catch (err) {}
+    this.setState({ krierNotes: notes });
   }
   loadCat(slug) {
     this.switchPg(slug);
@@ -772,6 +827,12 @@ class App extends Component {
         });
       });
     }
+    if (opt.notes) {
+      s.nodes.forEach(n => {
+        if (!vis(n) || !String(opt.notes[n.id] || '').trim()) return;
+        tags.push({ x: +n.x.toFixed(1), y: +(n.y - n.r - 14).toFixed(1), t: opt.noteTag || '' });
+      });
+    }
     return { nodes, edges, tags };
   }
 
@@ -787,7 +848,15 @@ class App extends Component {
     const les = this.gvals('lesson', { lblAll: st.lessonStep >= 3 });
     const pk = this.pgKey();
     const curCat = st.pgId === 'maya' ? null : catBySlug[st.pgId];
-    const pg = this.gvals(pk, { sel: st.sel, onSel: n => this.setState({ sel: this.state.sel === n.id ? null : n.id }), hidden: st.pgId === 'maya' ? st.hidden : null, lblAll: st.pgId !== 'maya' });
+    const krierOn = !!(curCat && curCat.slug === KRIER_SLUG);
+    const pg = this.gvals(pk, {
+      sel: st.sel,
+      onSel: n => this.setState({ sel: this.state.sel === n.id ? null : n.id, krierPick: null }),
+      hidden: st.pgId === 'maya' ? st.hidden : null,
+      lblAll: st.pgId !== 'maya',
+      notes: krierOn ? st.krierNotes : null,
+      noteTag: krierOn ? s.krier.yourTag : ''
+    });
     const me = this.gvals('me', { sel: st.meSel, onSel: n => this.meClick(n) });
     const LIB = LESSON_LIB[st.lessonId] || LESSON_LIB['01'];
     const LSTEPS = LIB.steps, QUIZ = LIB.quiz;
@@ -952,6 +1021,52 @@ class App extends Component {
       mOpenPg: (curArt && curArt.ref) ? () => this.loadCat(curArt.ref.slug) : null,
       mOpenPgLbl: s.courses.openInPg
     };
+    const kc = s.krier;
+    const kv = st.krierView || 'map';
+    const onBg = (on) => on ? '#f5f5f7' : 'rgba(255,255,255,0.05)';
+    const onFg = (on) => on ? '#08080d' : 'rgba(255,255,255,0.65)';
+    const krierViews = krierOn ? [
+      ['map', kc.viewMap], ['frames', kc.viewFrames], ['precepts', kc.viewPrecepts], ['layers', kc.viewLayers]
+    ].map(pair => ({ id: pair[0], t: pair[1], bg: onBg(kv === pair[0]), fg: onFg(kv === pair[0]), onC: () => this.setKrierView(pair[0]) })) : [];
+    const krierLenses = krierOn ? [
+      ['both', kc.lensBoth], ['creature', kc.lensCreature], ['resource', kc.lensResource]
+    ].map(pair => ({ id: pair[0], t: pair[1], bg: onBg(st.krierLens === pair[0]), fg: onFg(st.krierLens === pair[0]), onC: () => this.setKrierLens(pair[0]) })) : [];
+    const krierRead = (krierOn && selN && kc.readings[selN.id]) ? kc.readings[selN.id] : null;
+    let krierSide = null;
+    if (krierOn && !selN && st.krierPick) {
+      if (st.krierPick.indexOf('precept:') === 0) {
+        const p = kc.precepts[+st.krierPick.slice(8)];
+        if (p) krierSide = { title: p.t, body: p.d, pages: p.p, noteKey: st.krierPick };
+      } else if (st.krierPick.indexOf('layer:') === 0) {
+        const L = kc.layers.find(x => x.id === st.krierPick.slice(6));
+        if (L) krierSide = { title: L.n + '  ' + L.t, body: L.d, pages: L.p, noteKey: st.krierPick };
+      }
+    }
+    const noteKey = krierOn ? (selN ? selN.id : (krierSide ? krierSide.noteKey : null)) : null;
+    let krierNest = null;
+    if (krierOn) kc.layers.forEach(L => {
+      const key = 'layer:' + L.id;
+      krierNest = {
+        ...L, child: krierNest,
+        on: st.krierPick === key,
+        onC: () => this.setState({ krierPick: this.state.krierPick === key ? null : key, sel: null })
+      };
+    });
+    const krierLayerList = krierOn ? kc.layers.slice().reverse().map((L, i, arr) => {
+      const key = 'layer:' + L.id;
+      return {
+        ...L, place: i === arr.length - 1 ? kc.innermost : kc.wraps, on: st.krierPick === key,
+        onC: () => this.setState({ krierPick: this.state.krierPick === key ? null : key, sel: null })
+      };
+    }) : [];
+    const krierPrecepts = krierOn ? kc.precepts.map((p, i) => {
+      const key = 'precept:' + i;
+      return {
+        t: p.t, d: p.d, p: p.p, on: st.krierPick === key,
+        onC: () => this.setState({ krierPick: this.state.krierPick === key ? null : key, sel: null }),
+        onMap: () => this.showKrierOnMap(p.focus)
+      };
+    }) : [];
     return {
       rHome: r === 'home', rLearn: r === 'learn', rLesson: r === 'lesson', rPlay: r === 'play', rBuild: r === 'build', rMe: r === 'me',
       rCourse: r === 'course', rModule: r === 'module',
@@ -980,23 +1095,50 @@ class App extends Component {
       nextLessonOn: !!nextLesson,
       nextLessonLbl: nextLesson ? s.lesson.nextLesson((zh ? nextLesson.tz : nextLesson.t)) : '',
       nextLessonGo: nextLesson ? () => this.openLesson(nextLesson.n) : null,
-      pgNodes: pg.nodes, pgEdges: pg.edges, pgLegend, pgGroups, stepBtns,
+      pgNodes: pg.nodes, pgEdges: pg.edges, pgTags: pg.tags, pgLegend, pgGroups, stepBtns,
       pgQuery: st.catQuery, pgOnQuery: (e) => this.setState({ catQuery: e.target.value }),
       pgCount: s.pg.count(pgTotal), pgSearchPh: s.pg.search, pgNoMatch: !pgGroups.length,
       pgStepsLbl: s.pg.steps, pgStepHint: s.pg.stepHint, pgOfficialNote: s.pg.officialNote,
-      pgAuthor: (curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : '',
+      pgAuthor: krierOn ? kc.byline : ((curCat && curCat.author) ? s.pg.byAuthor(curCat.author) : ''),
       pgRdf: curCat ? curCat.rdf : '', pgRdfLbl: s.pg.rdfLink,
       pgRelayoutOn: true, pgRelayoutLbl: s.pg.relayout, onRelayout: () => this.relayoutCat(),
       pgLoading: !!curCat && !this.sims[pk], pgLoadingLbl: s.pg.loading,
       pgViewBox: (sim => `0 0 ${sim ? sim.w : 980} ${sim ? sim.h : 640}`)(this.sims[pk]),
-      pgTitle: curCat ? catName(curCat) + '.' : s.play.mayaTitle,
-      pgDesc: curCat ? ((zh && curCat.descZh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc,
+      pgTitle: krierOn ? kc.title : (curCat ? catName(curCat) + '.' : s.play.mayaTitle),
+      pgDesc: krierOn ? kc.lead : (curCat ? ((zh && curCat.descZh ? curCat.descZh : curCat.desc) + s.play.catDescSuffix) : s.play.mayaDesc),
       pgLegendOn: st.pgId === 'maya', pgInfoOn: !!curCat,
-      pgClusters: (sim => (sim && sim.clusters ? sim.clusters.map(g => ({ n: zh ? g.zh : g.en, c: g.c || 'rgba(255,255,255,0.4)' })) : []))(this.sims[pk]),
-      pgInfo: curCat ? s.play.info(curCat.entities, curCat.relationships, curCat.group) : '',
-      inspHint: curCat ? s.play.hintCat : s.play.hintMaya,
+      pgClusters: (sim => {
+        if (!sim || !sim.clusters) return [];
+        return sim.clusters.filter(g => {
+          if (!krierOn || st.krierLens === 'both') return true;
+          if (g.en === 'Canonical concepts') return true;
+          if (g.en === 'Dominant frame') return st.krierLens === 'creature';
+          if (g.en === 'Resource frame') return st.krierLens === 'resource';
+          return true;
+        }).map(g => ({ n: zh ? g.zh : g.en, c: g.c || 'rgba(255,255,255,0.4)' }));
+      })(this.sims[pk]),
+      pgInfo: krierOn ? kc.info : (curCat ? s.play.info(curCat.entities, curCat.relationships, curCat.group) : ''),
+      inspHint: krierOn ? kc.hint : (curCat ? s.play.hintCat : s.play.hintMaya),
       inspDescOn: !!(selN && (selN.desc || selN.zhDesc)), inspDesc: selN ? ((zh && selN.zhDesc) ? selN.zhDesc : selN.desc || '') : '',
-      inspOn: !!selN, inspOff: !selN,
+      inspOn: !!selN, inspOff: !selN && !krierSide,
+      krierOn, krierMapOn: !krierOn || kv === 'map', krierFramesOn: krierOn && kv === 'frames',
+      krierPreceptsOn: krierOn && kv === 'precepts', krierLayersOn: krierOn && kv === 'layers',
+      krierViews, krierLenses, krierLensHint: krierOn ? kc.lensHint[st.krierLens] || '' : '',
+      krierCreature: krierOn ? kc.frameCreature : null, krierResource: krierOn ? kc.frameResource : null,
+      krierYours: krierOn ? kc.yours : null,
+      krierYoursVal: st.krierNotes._frame || '',
+      krierYoursOnI: (e) => this.setKrierNote('_frame', e.target.value),
+      krierPrecepts, krierNest, krierLayerList,
+      krierRead, krierSide,
+      krierNoteOn: !!noteKey,
+      krierNoteVal: noteKey ? (st.krierNotes[noteKey] || '') : '',
+      krierNoteOnI: noteKey ? ((e) => this.setKrierNote(noteKey, e.target.value)) : null,
+      krierNoteClear: noteKey ? (() => this.setKrierNote(noteKey, '')) : null,
+      krierLinks: krierOn ? [
+        { href: KRIER_LINKS.github, lbl: kc.srcLbl },
+        { href: KRIER_LINKS.arxiv, lbl: kc.arxivLbl },
+        { href: KRIER_LINKS.license, lbl: kc.licLbl }
+      ] : [],
       inspName: selN ? ((zh && selN.zh) ? selN.zh : selN.label) : '', inspType: selN ? s.T[selN.type][1] : '', inspC: selN ? T[selN.type].c : '#fff',
       inspProps: selN ? (p => Object.keys(p).map(k => ({ k, v: p[k] })))(((zh && selN.propsZh) ? selN.propsZh : selN.props) || {}) : [],
       inspLinks,
@@ -1031,6 +1173,14 @@ class App extends Component {
     const v = this.renderVals();
     const s = v.s;
     const logo = html`<svg width="20" height="20" viewBox="0 0 20 20" style="display:block;"><line x1="5" y1="14" x2="10" y2="5" stroke="rgba(255,255,255,0.45)" stroke-width="1.4"></line><line x1="10" y1="5" x2="15" y2="13" stroke="rgba(255,255,255,0.45)" stroke-width="1.4"></line><circle cx="5" cy="14" r="3" fill="oklch(0.74 0.13 245)"></circle><circle cx="10" cy="5" r="3" fill="#f5f5f7"></circle><circle cx="15" cy="13" r="3" fill="oklch(0.74 0.13 305)"></circle></svg>`;
+    const krierNest = (L) => L ? html`<div class="krier-layer" onClick=${(e) => { e.stopPropagation(); L.onC(); }} style="border:1.5px solid ${L.c};background:${L.on ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.2)'};border-radius:16px;padding:12px;text-align:left;cursor:pointer;">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;">
+       <div style="font-size:14px;font-weight:700;letter-spacing:-0.01em;color:${L.c};">${L.n}  ${L.t}</div>
+       <div style="font-size:11.5px;color:rgba(255,255,255,0.45);white-space:nowrap;">${L.p}</div>
+      </div>
+      <div style="font-size:13px;line-height:1.5;color:rgba(255,255,255,0.66);margin-top:4px;">${L.d}</div>
+      ${L.child ? html`<div style="margin-top:10px;">${krierNest(L.child)}</div>` : null}
+     </div>` : null;
 
     return html`
 <div style="min-height:100vh;background:#050508;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Segoe UI',Helvetica,Arial,sans-serif;overflow-x:hidden;">
@@ -1042,9 +1192,9 @@ class App extends Component {
   <div style="flex:1;"></div>
   <div class="nav-tabs" style="display:flex;align-items:center;gap:26px;">
    ${v.navTabs.filter(t => t.show !== false).map(t => html`<button class="navlink" onClick=${t.onC} style="background:none;border:none;font-family:inherit;font-size:14px;font-weight:500;color:${t.c};cursor:pointer;padding:6px 0;transition:color 0.2s;white-space:nowrap;">${t.l}</button>`)}
-   <button class="pill" onClick=${v.toggleLang} title="中文 / English" style="background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;">${v.langBtn}</button>
-   <button class="btn-white" onClick=${v.goBegin} style="background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:8px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;">${s.nav.begin}</button>
   </div>
+  <button class="pill" onClick=${v.toggleLang} title="中文 / English" style="background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.7);border:1px solid rgba(255,255,255,0.14);border-radius:999px;padding:6px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;flex:none;">${v.langBtn}</button>
+  <button class="btn-white" onClick=${v.goBegin} style="background:#f5f5f7;color:#050508;border:none;border-radius:999px;padding:8px 18px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 0.2s;flex:none;">${s.nav.begin}</button>
  </div>
 </nav>
 
@@ -1470,9 +1620,22 @@ ${v.rPlay && html`
    </div>
    <div style="font-size:12px;color:rgba(255,255,255,0.35);">${v.pgStepHint}</div>
   </div>`}
+  ${v.krierOn && html`
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.32);">${s.krier.viewsLbl}</div>
+    ${v.krierViews.map(b => html`<button class="pill" onClick=${b.onC} style="background:${b.bg};color:${b.fg};border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;">${b.t}</button>`)}
+   </div>
+   ${v.krierMapOn && html`
+   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,255,255,0.32);">${s.krier.lensesLbl}</div>
+    ${v.krierLenses.map(b => html`<button class="pill" onClick=${b.onC} style="background:${b.bg};color:${b.fg};border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;">${b.t}</button>`)}
+    <div style="font-size:12.5px;color:rgba(255,255,255,0.4);line-height:1.4;">${v.krierLensHint}</div>
+   </div>`}
+  </div>`}
   <div class="pg-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:18px;align-items:stretch;">
-   <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:540px;height:66vh;">
-    <svg viewBox=${v.pgViewBox} preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;" ref=${el => this.watchCanvas(el, () => this.pgKey())}>
+   <div style="position:relative;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;overflow:hidden;background-image:radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px);background-size:26px 26px;min-height:${v.krierMapOn ? '540px' : '0'};height:${v.krierMapOn ? '66vh' : 'auto'};padding:${v.krierMapOn ? '0' : '16px 16px 18px'};">
+    ${v.krierMapOn && html`<svg viewBox=${v.pgViewBox} preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;" ref=${el => this.watchCanvas(el, () => this.pgKey())}>
      <defs>
       <marker id="ah-pg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z" fill="rgba(255,255,255,0.4)"></path></marker>
       <marker id="ah-pg-isa" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 1 1 L 11 6 L 1 11 Z" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.3"></path></marker>
@@ -1488,7 +1651,62 @@ ${v.rPlay && html`
        <circle cx=${n.x} cy=${n.y} r=${n.r} fill=${n.f} opacity=${n.o} stroke=${n.sc} stroke-width=${n.sw} onPointerDown=${n.onD}></circle>
        <text x=${n.x} y=${n.ly} text-anchor="middle" font-size="12.5" font-weight="500" fill="#ffffff" fill-opacity=${n.lo} stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;font-family:inherit;">${n.lbl}</text>
       </g>`)}
-    </svg>
+     ${v.pgTags.map(t => html`<text x=${t.x} y=${t.y} text-anchor="middle" font-size="11" font-style="italic" fill="oklch(0.85 0.09 80)" stroke="#06060a" stroke-width="4" style="paint-order:stroke;pointer-events:none;">${t.t}</text>`)}
+    </svg>`}
+    ${v.krierFramesOn && html`
+     <div class="krier-frames">
+      ${[v.krierCreature, v.krierResource].map(f => html`
+       <div style="background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.1);border-radius:18px;padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:oklch(0.78 0.1 250);">${f.kicker}</div>
+        <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;line-height:1.2;">${f.title}</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.4);">${s.krier.inPaper} · ${f.p}</div>
+        <p style="margin:0;font-size:14px;line-height:1.55;color:rgba(255,255,255,0.72);">${f.summary}</p>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+         ${f.points.map(pt => html`<div style="font-size:13px;line-height:1.45;color:rgba(255,255,255,0.62);padding-left:10px;border-left:2px solid rgba(255,255,255,0.16);">${pt}</div>`)}
+        </div>
+       </div>`)}
+      <div style="background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.28);border-radius:18px;padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px;">
+       <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:oklch(0.85 0.09 80);">${v.krierYours.kicker}</div>
+       <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;line-height:1.2;">${v.krierYours.title}</div>
+       <p style="margin:0;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.55);">${v.krierYours.hint}</p>
+       <textarea class="krier-note" rows="6" maxlength="800" value=${v.krierYoursVal} onInput=${v.krierYoursOnI} placeholder=${v.krierYours.ph} style="width:100%;box-sizing:border-box;resize:vertical;min-height:120px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:12px 14px;color:#f5f5f7;font-family:inherit;font-size:16px;line-height:1.45;outline:none;"></textarea>
+       <div style="font-size:12px;color:rgba(255,255,255,0.38);">${s.krier.device}</div>
+      </div>
+     </div>`}
+    ${v.krierPreceptsOn && html`
+     <div style="display:flex;flex-direction:column;gap:10px;">
+      <p style="margin:0 0 4px;font-size:14.5px;line-height:1.55;color:rgba(255,255,255,0.62);">${s.krier.preceptsIntro}</p>
+      ${v.krierPrecepts.map((p, i) => html`
+       <div onClick=${p.onC} style="cursor:pointer;text-align:left;background:${p.on ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.2)'};border:1px solid ${p.on ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.1)'};border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;">
+         <div style="font-size:16px;font-weight:700;letter-spacing:-0.015em;">${String(i + 1).padStart(2, '0')}  ${p.t}</div>
+         <div style="font-size:12px;color:rgba(255,255,255,0.4);white-space:nowrap;">${p.p}</div>
+        </div>
+        <div style="font-size:14px;line-height:1.55;color:rgba(255,255,255,0.68);">${p.d}</div>
+        <button onClick=${(e) => { e.stopPropagation(); p.onMap(); }} style="align-self:flex-start;background:none;border:none;padding:4px 0;font-family:inherit;font-size:13px;font-weight:600;color:oklch(0.74 0.14 252);cursor:pointer;">${s.krier.showOnMap}</button>
+       </div>`)}
+     </div>`}
+    ${v.krierLayersOn && html`
+     <div style="display:flex;flex-direction:column;gap:12px;">
+      <p style="margin:0;font-size:14.5px;line-height:1.55;color:rgba(255,255,255,0.62);">${s.krier.layersIntro}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+       <span style="font-size:12px;color:rgba(255,255,255,0.7);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:5px 10px;">${s.krier.oversight}</span>
+       <span style="font-size:12px;color:rgba(255,255,255,0.7);background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:999px;padding:5px 10px;">${s.krier.operator}</span>
+      </div>
+      <div class="krier-nest-wide">${krierNest(v.krierNest)}</div>
+      <div class="krier-nest-narrow">
+       ${v.krierLayerList.map(L => html`
+        <div onClick=${L.onC} style="cursor:pointer;text-align:left;border:1.5px solid ${L.c};background:${L.on ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.2)'};border-radius:16px;padding:12px 14px;">
+         <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
+          <div style="font-size:15px;font-weight:700;color:${L.c};">${L.n}  ${L.t}</div>
+          <div style="font-size:11.5px;color:rgba(255,255,255,0.45);">${L.p}</div>
+         </div>
+         <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:2px;">${L.place}</div>
+         <div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.68);margin-top:4px;">${L.d}</div>
+        </div>`)}
+      </div>
+      <div style="font-size:12.5px;line-height:1.45;color:rgba(255,255,255,0.4);">${s.krier.redrawn}</div>
+     </div>`}
    </div>
    <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.09);border-radius:26px;padding:26px;display:flex;flex-direction:column;gap:14px;">
     ${v.inspOn && html`
@@ -1496,6 +1714,18 @@ ${v.rPlay && html`
       <div style="align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:0.09em;color:#08080d;background:${v.inspC};border-radius:999px;padding:4px 11px;">${v.inspType}</div>
       <div style="font-size:26px;font-weight:700;letter-spacing:-0.02em;line-height:1.1;">${v.inspName}</div>
       ${v.inspDescOn && html`<div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.5);">${v.inspDesc}</div>`}
+      ${v.krierRead && html`
+       <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="border-left:3px solid #e08a3c;padding:8px 10px;background:rgba(224,138,60,0.08);border-radius:0 12px 12px 0;">
+         <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#e0b08a;">${s.krier.creatureLbl}</div>
+         <div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.78);margin-top:4px;">${v.krierRead.creature}</div>
+        </div>
+        <div style="border-left:3px solid #3dbeb0;padding:8px 10px;background:rgba(42,157,143,0.1);border-radius:0 12px 12px 0;">
+         <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#8fd0c8;">${s.krier.resourceLbl}</div>
+         <div style="font-size:13.5px;line-height:1.5;color:rgba(255,255,255,0.78);margin-top:4px;">${v.krierRead.resource}</div>
+        </div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.4);">${s.krier.inPaper} · ${v.krierRead.p}</div>
+       </div>`}
       <div style="display:flex;flex-direction:column;gap:8px;">
        ${v.inspProps.map(p => html`
         <div style="display:flex;justify-content:space-between;gap:12px;font-size:13.5px;">
@@ -1515,18 +1745,35 @@ ${v.rPlay && html`
         </button>`)}
       </div>
      </div>`}
+    ${v.krierSide && html`
+     <div style="display:flex;flex-direction:column;gap:10px;flex:1;animation:fadein 0.3s both;">
+      <div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;line-height:1.15;">${v.krierSide.title}</div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.4);">${s.krier.inPaper} · ${v.krierSide.pages}</div>
+      <div style="font-size:14.5px;line-height:1.55;color:rgba(255,255,255,0.72);">${v.krierSide.body}</div>
+     </div>`}
     ${v.inspOff && html`
      <div style="display:flex;flex-direction:column;gap:10px;flex:1;justify-content:center;text-align:center;padding:20px 6px;">
       <div style="font-size:17px;font-weight:600;color:rgba(255,255,255,0.7);">${s.play.nothing}</div>
       <p style="margin:0;font-size:14px;line-height:1.55;color:rgba(255,255,255,0.45);">${v.inspHint}</p>
      </div>`}
+    ${v.krierNoteOn && html`
+     <div style="display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;">
+       <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:oklch(0.85 0.09 80);">${s.krier.yourLbl}</div>
+       <button onClick=${v.krierNoteClear} style="background:none;border:none;padding:0;font-family:inherit;font-size:12px;font-weight:600;color:rgba(255,255,255,0.4);cursor:pointer;">${s.krier.clear}</button>
+      </div>
+      <textarea class="krier-note" rows="3" maxlength="800" value=${v.krierNoteVal} onInput=${v.krierNoteOnI} placeholder=${s.krier.yourPh} style="width:100%;box-sizing:border-box;resize:vertical;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:10px 12px;color:#f5f5f7;font-family:inherit;font-size:16px;line-height:1.45;outline:none;"></textarea>
+      <div style="font-size:12px;color:rgba(255,255,255,0.35);">${s.krier.device}</div>
+     </div>`}
     <div style="height:1px;background:rgba(255,255,255,0.08);"></div>
-    ${v.pgAuthor && html`<div style="font-size:12px;color:rgba(255,255,255,0.4);">${v.pgAuthor}</div>`}
+    ${v.pgAuthor && html`<div style="font-size:12px;line-height:1.45;color:rgba(255,255,255,0.4);">${v.pgAuthor}</div>`}
+    ${v.krierLinks.map(a => html`<a href=${a.href} target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:600;color:oklch(0.74 0.14 252);">${a.lbl} ↗</a>`)}
     ${v.pgRdf && html`<a href=${v.pgRdf} target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:600;color:oklch(0.74 0.14 252);">${v.pgRdfLbl}</a>`}
     ${v.pgRelayoutOn && html`<button onClick=${v.onRelayout} style="background:none;border:none;padding:0;font-family:inherit;font-size:12.5px;font-weight:600;color:rgba(255,255,255,0.45);cursor:pointer;text-align:left;transition:color 0.2s;">${v.pgRelayoutLbl}</button>`}
     <button class="btn-ghost" onClick=${v.goBuild} style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);color:rgba(255,255,255,0.85);border-radius:14px;padding:13px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;">${s.play.mapMe}</button>
    </div>
   </div>
+  ${v.krierOn && html`<p style="margin:16px 0 0;max-width:760px;font-size:12.5px;line-height:1.55;color:rgba(255,255,255,0.38);">${s.krier.disclaimer}</p>`}
  </div>
 </div>`}
 

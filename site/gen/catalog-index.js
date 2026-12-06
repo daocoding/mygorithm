@@ -359,6 +359,22 @@ export const CATALOG = [
   "rdf": "catalogue/community/demonjd2026-afk/incident-management/incident-management.rdf"
  },
  {
+  "slug": "c-intelligence-as-a-resource",
+  "group": "teamapex",
+  "name": "Intelligence as a Resource",
+  "desc": "Sébastien Krier (2026) sets two ontologies of artificial intelligence side by side: the dominant creature or unitary-agent frame, and intelligence as a resource, from Drexler’s Comprehensive AI Services and Drexler and Miller’s agoric open systems. The map carries the canonical concepts — singleton, instrumental convergence, preference stability, evolutionary competition, recursive self-improvement, solving alignment — plus the CAIS precepts and Figure 1’s nested layers of control.",
+  "nameZh": "智能即资源",
+  "domainZh": "人工智能",
+  "descZh": "Sébastien Krier（2026）把两套人工智能本体摆在一起：主导的生物心智或统一行动者框架，以及把智能看成资源——来自 Drexler 的综合人工智能服务（CAIS），和 Drexler 与 Miller 的市场式开放系统。图上有单极体、工具性收敛、偏好稳定性、进化竞争、递归自我改进和「解决」对齐，以及 CAIS 的要旨和图 1 层层嵌套的控制。",
+  "icon": "🧭",
+  "category": "technology",
+  "author": "mygorithm",
+  "entities": 16,
+  "relationships": 22,
+  "stepCount": 0,
+  "rdf": "catalogue/community/mygorithm/intelligence-as-a-resource/intelligence-as-a-resource.rdf"
+ },
+ {
   "slug": "c-learning-ontology",
   "group": "community",
   "name": "Learning Ontology",
